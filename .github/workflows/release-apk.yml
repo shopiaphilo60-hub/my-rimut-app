@@ -96,7 +96,7 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-          - name: Show Certificate Fingerprints
+        - name: Show Certificate Fingerprints
         if: steps.signing.outputs.mode == 'debug'
         run: |
           keytool -list -v \
