@@ -82,7 +82,7 @@ fun AppUpdateAvailableDialog(
     val hasWebPage = AppUpdateHelper.isSafeHttpsUrl(release.webPageUrl)
 
     AlertDialog(
-        onDismissRequest = { if (!release.isForceUpdate && !isDownloading) onDismiss() },
+        onDismissRequest = { if (!isDownloading) onDismiss() },
         icon = {
             Icon(
                 Icons.Outlined.SystemUpdate,
@@ -201,12 +201,12 @@ fun AppUpdateAvailableDialog(
                         Text("Browser")
                     }
                 }
-                if (!release.isForceUpdate && !isDownloading) {
+                if (!isDownloading) {
                     TextButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("btn_dismiss_app_update")
                     ) {
-                        Text("Nanti Saja")
+                        Text(if (release.isforceUpdate) "Lewati" else "Nanti Saja")
                     }
                 }
             }
