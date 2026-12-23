@@ -206,7 +206,7 @@ fun AppUpdateAvailableDialog(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("btn_dismiss_app_update")
                     ) {
-                        Text(if (release.isForceUpdate) "Lewati")
+                        Text( "Lewati")
                     }
                 }
             }
@@ -253,7 +253,7 @@ fun AppShareAndUpdateCard(
 
             Text(
                 "Versi terpasang: v${BuildConfig.VERSION_NAME} (Kode ${BuildConfig.VERSION_CODE})" +
-                    if (updateStatusNote.isNotBlank()) "\n$updateStatusNote" else "",
+                    (if (updateStatusNote.isNotBlank()) "\n$updateStatusNote" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
