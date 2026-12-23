@@ -31,6 +31,7 @@ permissions:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -60,7 +61,9 @@ jobs:
             NOTES="Rilis otomatis MY RIMUT ${TAG}"
             FORCE="false"
           fi
+
           TODAY=$(date -u +%Y-%m-%d)
+
           echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
           echo "release_notes=${NOTES}" >> "$GITHUB_OUTPUT"
@@ -69,54 +72,37 @@ jobs:
           echo "apk_name=MY-RIMUT-v${VNAME}.apk" >> "$GITHUB_OUTPUT"
           echo "tag_name=v${VNAME}" >> "$GITHUB_OUTPUT"
 
-      - name: Restore signing keystore from secrets (if configured)
-        id: signing
+      - name: Restore signing keystore from secrets
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > my-upload-key.jks
-            echo "mode=release" >> "$GITHUB_OUTPUT"
-          else
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secret KEYSTORE_BASE64 belum diatur — menggunakan APK debug untuk pengujian. Atur secrets agar pembaruan menimpa aplikasi lama secara konsisten."
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::KEYSTORE_BASE64 belum diatur"
+            exit 1
           fi
 
-      - name: Generate Debug Keystore
-        if: steps.signing.outputs.mode == 'debug'
-        run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          echo "$KEYSTORE_B64" | base64 --decode > my-upload-key.jks
 
-      - name: Show Certificate Fingerprints
-        if: steps.signing.outputs.mode == 'debug'
-        run: |
-          keytool -list -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey | grep -E 'SHA1:|SHA256:'
+          keytool -list \
+            -keystore my-upload-key.jks \
+            -storepass "$STORE_PASSWORD" \
+            -alias upload
 
       - name: Build APK
         shell: bash
         env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
-            ./gradlew :app:assembleRelease -Pandroid.injected.version.code=${{ steps.meta.outputs.version_code }} -Pandroid.injected.version.name=${{ steps.meta.outputs.version_name }}
-            cp app/build/outputs/apk/release/app-release.apk "${{ steps.meta.outputs.apk_name }}"
-          else
-            ./gradlew :app:assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.meta.outputs.apk_name }}"
-          fi
+          ./gradlew :app:assembleRelease \
+            -Pandroid.injected.version.code=${{ steps.meta.outputs.version_code }} \
+            -Pandroid.injected.version.name=${{ steps.meta.outputs.version_name }}
+
+          cp app/build/outputs/apk/release/app-release.apk \
+            "${{ steps.meta.outputs.apk_name }}"
 
       - name: Update docs/version.json for GitHub Pages
         shell: bash
@@ -150,8 +136,9 @@ jobs:
             "publishedDate": os.environ["PUBLISHED_DATE"],
             "isForceUpdate": os.environ["FORCE_UPDATE"].lower() == "true"
           }
+
           with open("docs/version.json", "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
+              json.dump(data, f, indent=2, ensure_ascii=False)
           PY
 
       - name: Create or update GitHub Release
@@ -169,10 +156,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git fetch origin main
           git checkout main
           git reset --hard origin/main
           git add docs/version.json
+
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): update version.json to v${{ steps.meta.outputs.version_name }}"
             git push origin main
