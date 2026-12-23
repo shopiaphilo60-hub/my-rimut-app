@@ -1,0 +1,157 @@
+name: Build & Release MY RIMUT APK
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Nama versi rilis (contoh: 1.1.0)'
+        required: true
+        type: string
+      version_code:
+        description: 'Kode versi angka lebih besar dari sebelumnya (contoh: 2)'
+        required: true
+        type: string
+      release_notes:
+        description: 'Catatan pembaruan untuk pengguna'
+        required: false
+        default: 'Pembaruan fitur dan peningkatan stabilitas MY RIMUT.'
+        type: string
+      force_update:
+        description: 'Wajibkan pembaruan (true/false)'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Resolve version metadata
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VNAME="${{ inputs.version_name }}"
+            VCODE="${{ inputs.version_code }}"
+            NOTES="${{ inputs.release_notes }}"
+            FORCE="${{ inputs.force_update }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VNAME="${TAG#v}"
+            VCODE="${{ github.run_number }}"
+            NOTES="Rilis otomatis MY RIMUT ${TAG}"
+            FORCE="false"
+          fi
+          TODAY=$(date -u +%Y-%m-%d)
+          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
+          echo "release_notes=${NOTES}" >> "$GITHUB_OUTPUT"
+          echo "force_update=${FORCE}" >> "$GITHUB_OUTPUT"
+          echo "published_date=${TODAY}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=MY-RIMUT-v${VNAME}.apk" >> "$GITHUB_OUTPUT"
+          echo "tag_name=v${VNAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore signing keystore from secrets (if configured)
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > my-upload-key.jks
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secret KEYSTORE_BASE64 belum diatur — menggunakan APK debug untuk pengujian. Atur secrets agar pembaruan menimpa aplikasi lama secara konsisten."
+          fi
+
+      - name: Build APK
+        shell: bash
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
+            ./gradlew :app:assembleRelease -Pandroid.injected.version.code=${{ steps.meta.outputs.version_code }} -Pandroid.injected.version.name=${{ steps.meta.outputs.version_name }}
+            cp app/build/outputs/apk/release/app-release.apk "${{ steps.meta.outputs.apk_name }}"
+          else
+            ./gradlew :app:assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.meta.outputs.apk_name }}"
+          fi
+
+      - name: Update docs/version.json for GitHub Pages
+        shell: bash
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          RELEASE_NOTES: ${{ steps.meta.outputs.release_notes }}
+          PUBLISHED_DATE: ${{ steps.meta.outputs.published_date }}
+          FORCE_UPDATE: ${{ steps.meta.outputs.force_update }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          REPO_FULL: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+
+          owner = os.environ["REPO_OWNER"].lower()
+          repo_name = os.environ["REPO_NAME"]
+          repo_full = os.environ["REPO_FULL"]
+          tag_name = os.environ["TAG_NAME"]
+          apk_name = os.environ["APK_NAME"]
+
+          data = {
+            "versionName": os.environ["VERSION_NAME"],
+            "versionCode": int(os.environ["VERSION_CODE"]),
+            "apkDownloadUrl": f"https://github.com/{repo_full}/releases/download/{tag_name}/{apk_name}",
+            "webPageUrl": f"https://{owner}.github.io/{repo_name}/",
+            "releaseNotes": os.environ["RELEASE_NOTES"],
+            "publishedDate": os.environ["PUBLISHED_DATE"],
+            "isForceUpdate": os.environ["FORCE_UPDATE"].lower() == "true"
+          }
+          with open("docs/version.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+          PY
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: MY RIMUT v${{ steps.meta.outputs.version_name }}
+          body: ${{ steps.meta.outputs.release_notes }}
+          files: ${{ steps.meta.outputs.apk_name }}
+          draft: false
+          prerelease: false
+
+      - name: Commit updated version.json to main
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main || true
+          git checkout main || true
+          git add docs/version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update version.json to v${{ steps.meta.outputs.version_name }}"
+            git push origin main
+          fi

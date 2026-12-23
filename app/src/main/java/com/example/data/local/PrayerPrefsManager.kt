@@ -282,6 +282,19 @@ class PrayerPrefsManager(private val context: Context) {
             prefs[stringPreferencesKey("notif_seen_${uid.take(24)}")] = keys.take(400).joinToString("|")
         }
     }
+
+    fun observeInAppNotifications(uid: String): Flow<List<com.example.data.model.InAppNotificationItem>> =
+        context.myRimutDataStore.data.map { prefs ->
+            val raw = prefs[stringPreferencesKey("in_app_notif_${uid.take(24)}")] ?: ""
+            com.example.data.model.InAppNotificationItem.decodeList(raw)
+        }
+
+    suspend fun saveInAppNotifications(uid: String, items: List<com.example.data.model.InAppNotificationItem>) {
+        context.myRimutDataStore.edit { prefs ->
+            prefs[stringPreferencesKey("in_app_notif_${uid.take(24)}")] =
+                com.example.data.model.InAppNotificationItem.encodeList(items)
+        }
+    }
 }
 
 data class QuranReaderPrefs(

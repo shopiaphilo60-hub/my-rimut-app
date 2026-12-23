@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 const val BOOTSTRAP_SUPER_ADMIN_EMAIL = "khobarmubtada0901@gmail.com"
-const val FIREBASE_PROJECT_ID = "gen-lang-client-0934363130"
+const val FIREBASE_PROJECT_ID = "gen-lang-client-0567440513"
 
 object AccountStatus {
     const val PENDING = "PENDING"
@@ -159,6 +159,7 @@ data class SantriLookup(
     val ustazPengampuNama: String = "",
     val waliPhoneNormalized: String = "",
     val status: String = "Aktif",
+    val waliUids: List<String> = emptyList(),
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
@@ -220,6 +221,24 @@ data class AppMetaConfig(
 
 @Keep
 @IgnoreExtraProperties
+data class AppReleaseConfig(
+    @DocumentId val id: String = "",
+    val latestVersionName: String = "1.0",
+    val latestVersionCode: Int = 1,
+    val apkDownloadUrl: String = "",
+    val webPageUrl: String = "",
+    val versionJsonUrl: String = "",
+    val releaseNotes: String = "",
+    val publishedDate: String = "",
+    @get:com.google.firebase.firestore.PropertyName("isForceUpdate")
+    @com.google.firebase.firestore.PropertyName("isForceUpdate")
+    val isForceUpdate: Boolean = false,
+    val updatedBy: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
 data class CloudQuranPreferences(
     @DocumentId val id: String = "",
     val uid: String = "",
@@ -266,6 +285,8 @@ data class CloudOperationalRecord(
     val nominal: Long = 0L,
     val dateIso: String = "",
     val payloadJson: String = "{}",
+    val targetAudience: String = "",
+    val recipientUids: List<String> = emptyList(),
     val updatedBy: String = "",
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -301,12 +322,14 @@ object CloudCollections {
     const val PERIZINAN = "perizinan_cloud"
     const val PEMBINAAN = "pembinaan_cloud"
     const val KITAB = "kitab_cloud"
+    const val MATERI = "materi_cloud"
     const val HAFALAN = "hafalan_cloud"
     const val PENILAIAN = "penilaian_cloud"
     const val PENGUMUMAN = "pengumuman_cloud"
     const val KEGIATAN = "kegiatan_cloud"
     const val QUOTES = "quotes_cloud"
     const val ARTICLES = "articles_cloud"
+    const val REKENING = "rekening_cloud"
 }
 
 enum class OperationType(val value: String) {

@@ -222,7 +222,11 @@ service cloud.firestore {
         (!( 'alarmMaghrib' in data ) || data.alarmMaghrib is bool) &&
         (!( 'alarmIsya' in data ) || data.alarmIsya is bool) &&
         (!( 'reminderMinutes' in data ) || (data.reminderMinutes is int && data.reminderMinutes >= 0 && data.reminderMinutes <= 60)) &&
-        data.soundMode in ['ADZAN', 'ADZAN_DEFAULT', 'ADZAN_SUBUH', 'PENGINGAT', 'PENGINGAT_SINGKAT', 'SENYAP', 'CUSTOM_AUDIO'] &&
+        data.soundMode in [
+          'ADZAN', 'ADZAN_DEFAULT', 'ADZAN_MAKKAH', 'ADZAN_MADINAH', 'ADZAN_SUBUH',
+          'ADZAN_MESIR', 'ADZAN_ABDUL_BASIT', 'ADZAN_HALAB', 'ADZAN_MINSHAWI',
+          'ADZAN_NAQSYABANDI', 'PENGINGAT', 'PENGINGAT_SINGKAT', 'SENYAP', 'CUSTOM_AUDIO'
+        ] &&
         isOptionalBoundedString(data, 'customAdzanName', 120) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -231,7 +235,7 @@ service cloud.firestore {
       return data.keys().hasAll(['ownerId', 'nis', 'namaLengkap', 'kelas', 'status', 'updatedAt']) &&
         data.keys().hasOnly([
           'ownerId', 'nis', 'namaLengkap', 'kelas', 'kelompokKajian',
-          'ustazPengampuNama', 'waliPhoneNormalized', 'status', 'updatedAt'
+          'ustazPengampuNama', 'waliPhoneNormalized', 'waliUids', 'status', 'updatedAt'
         ]) &&
         data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
         data.nis is string && data.nis.size() >= 2 && data.nis.size() <= 40 &&
@@ -240,6 +244,7 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'kelompokKajian', 80) &&
         isOptionalBoundedString(data, 'ustazPengampuNama', 100) &&
         isOptionalBoundedString(data, 'waliPhoneNormalized', 24) &&
+        (!('waliUids' in data) || (data.waliUids is list && data.waliUids.size() <= 20)) &&
         data.status is string && data.status.size() >= 2 && data.status.size() <= 30 &&
         isValidTimestamp(data.updatedAt);
     }
@@ -276,6 +281,25 @@ service cloud.firestore {
         data.databaseId is string && data.databaseId.size() >= 3 && data.databaseId.size() <= 160 &&
         data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
         isOptionalBoundedString(data, 'syncNote', 300) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppReleaseConfig(data) {
+      return data.keys().hasAll(['latestVersionName', 'latestVersionCode', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'latestVersionName', 'latestVersionCode', 'apkDownloadUrl',
+          'webPageUrl', 'versionJsonUrl', 'releaseNotes',
+          'publishedDate', 'isForceUpdate', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.latestVersionName is string && data.latestVersionName.size() >= 1 && data.latestVersionName.size() <= 40 &&
+        data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 999999 &&
+        isOptionalBoundedString(data, 'apkDownloadUrl', 500) &&
+        isOptionalBoundedString(data, 'webPageUrl', 500) &&
+        isOptionalBoundedString(data, 'versionJsonUrl', 500) &&
+        isOptionalBoundedString(data, 'releaseNotes', 2000) &&
+        isOptionalBoundedString(data, 'publishedDate', 30) &&
+        (!('isForceUpdate' in data) || data.isForceUpdate is bool) &&
+        isOptionalBoundedString(data, 'updatedBy', 120) &&
         isValidTimestamp(data.updatedAt);
     }
 
@@ -319,12 +343,19 @@ service cloud.firestore {
         isValidTimestamp(data.updatedAt);
     }
 
+    function isRecipientOrOwner(data) {
+      return isSignedIn() && (
+        data.ownerUid == request.auth.uid ||
+        ('recipientUids' in data && data.recipientUids is list && request.auth.uid in data.recipientUids)
+      );
+    }
+
     function isValidOperationalRecord(data, expectedType) {
       return data.keys().hasAll(['docKey', 'collectionType', 'payloadJson', 'updatedAt']) &&
         data.keys().hasOnly([
           'docKey', 'collectionType', 'ownerUid', 'ownerEmail', 'santriNis',
           'title', 'status', 'category', 'nominal', 'dateIso',
-          'payloadJson', 'updatedBy', 'updatedAt'
+          'payloadJson', 'targetAudience', 'recipientUids', 'updatedBy', 'updatedAt'
         ]) &&
         data.docKey is string && data.docKey.size() >= 1 && data.docKey.size() <= 120 &&
         data.collectionType == expectedType &&
@@ -337,6 +368,8 @@ service cloud.firestore {
         (!( 'nominal' in data ) || (data.nominal is int && data.nominal >= 0)) &&
         isOptionalBoundedString(data, 'dateIso', 30) &&
         data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 8000 &&
+        isOptionalBoundedString(data, 'targetAudience', 80) &&
+        (!('recipientUids' in data) || (data.recipientUids is list && data.recipientUids.size() <= 40)) &&
         isOptionalBoundedString(data, 'updatedBy', 120) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -511,7 +544,7 @@ service cloud.firestore {
     // Direct NIS lookup for Wali Santri synchronization (managed by Super Admin & Admin Terpadu)
     match /santri_lookup/{nis} {
       allow get: if isSignedIn() && isValidId(nis);
-      allow list: if isStaffAdmin() || isPimpinan();
+      allow list: if isStaffAdmin() || isPimpinan() || isUstaz();
       allow create, update: if isSignedIn() && isValidId(nis) && isStaffAdmin() && isValidSantriLookup(incoming());
       allow delete: if isStaffAdmin() && isValidId(nis);
     }
@@ -541,11 +574,19 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
-    // Developer / Google AI Studio sync metadata (excludes protected sheets_config)
-    match /app_meta/{metaId} {
-      allow get: if isSignedIn() && isValidId(metaId) && metaId != 'sheets_config';
+    // App APK release info (all signed-in users can read to check updates; Super Admin manages)
+    match /app_meta/release_info {
+      allow get: if isSignedIn();
       allow list: if false;
-      allow create, update: if isSignedIn() && isValidId(metaId) && metaId != 'sheets_config' && isSuperAdmin() && isValidAppMeta(incoming());
+      allow create, update: if isSuperAdmin() && isValidAppReleaseConfig(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // Developer / Google AI Studio sync metadata (excludes protected sheets_config & release_info)
+    match /app_meta/{metaId} {
+      allow get: if isSignedIn() && isValidId(metaId) && metaId != 'sheets_config' && metaId != 'release_info';
+      allow list: if false;
+      allow create, update: if isSignedIn() && isValidId(metaId) && metaId != 'sheets_config' && metaId != 'release_info' && isSuperAdmin() && isValidAppMeta(incoming());
       allow delete: if false;
     }
 
@@ -570,11 +611,27 @@ service cloud.firestore {
       allow delete: if isStaffAdmin() && isValidId(docId);
     }
 
-    // Student Bills (Wali read own; Staff Admin manage; Pimpinan read)
+    // Student Bills (Wali read/submit proof for own child via ownerUid or recipientUids; Staff Admin manage; Pimpinan read)
     match /student_bills_cloud/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isStaffAdmin() || isPimpinan() || existing().ownerUid == request.auth.uid);
-      allow list: if isStaffAdmin() || isPimpinan() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
-      allow create, update: if isStaffAdmin() && isValidId(docId) && isValidOperationalRecord(incoming(), 'student_bills_cloud');
+      allow get: if isSignedIn() && isValidId(docId) && (isStaffAdmin() || isPimpinan() || isRecipientOrOwner(existing()));
+      allow list: if isStaffAdmin() || isPimpinan() ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        (isSignedIn() && 'recipientUids' in resource.data && request.auth.uid in resource.data.recipientUids);
+      allow create: if isStaffAdmin() && isValidId(docId) && isValidOperationalRecord(incoming(), 'student_bills_cloud');
+      allow update: if isValidId(docId) && isValidOperationalRecord(incoming(), 'student_bills_cloud') && (
+        isStaffAdmin() ||
+        (isApprovedUser() && isRecipientOrOwner(existing()) &&
+          incoming().santriNis == existing().santriNis &&
+          incoming().nominal == existing().nominal &&
+          incoming().status == existing().status)
+      );
+      allow delete: if isStaffAdmin() && isValidId(docId);
+    }
+
+    // Rekening Pesantren (all approved users can read active bank accounts; Staff Admin manages)
+    match /rekening_cloud/{docId} {
+      allow get, list: if isApprovedUser();
+      allow create, update: if isStaffAdmin() && isValidId(docId) && isValidOperationalRecord(incoming(), 'rekening_cloud');
       allow delete: if isStaffAdmin() && isValidId(docId);
     }
 
@@ -641,13 +698,24 @@ service cloud.firestore {
       allow create, update: if (isStaffAdmin() || isUstaz()) && isValidId(docId) && isValidOperationalRecord(incoming(), 'kitab_cloud');
       allow delete: if isStaffAdmin() && isValidId(docId);
     }
+    match /materi_cloud/{docId} {
+      allow get, list: if isApprovedUser();
+      allow create, update: if (isStaffAdmin() || isUstaz()) && isValidId(docId) && isValidOperationalRecord(incoming(), 'materi_cloud');
+      allow delete: if isStaffAdmin() && isValidId(docId);
+    }
     match /hafalan_cloud/{docId} {
-      allow get, list: if isStaffAdmin() || isPimpinan() || isUstaz() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(docId) && (isStaffAdmin() || isPimpinan() || isUstaz() || isRecipientOrOwner(existing()));
+      allow list: if isStaffAdmin() || isPimpinan() || isUstaz() ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        (isSignedIn() && 'recipientUids' in resource.data && request.auth.uid in resource.data.recipientUids);
       allow create, update: if (isStaffAdmin() || isUstaz()) && isValidId(docId) && isValidOperationalRecord(incoming(), 'hafalan_cloud');
       allow delete: if isStaffAdmin() && isValidId(docId);
     }
     match /penilaian_cloud/{docId} {
-      allow get, list: if isStaffAdmin() || isPimpinan() || isUstaz() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(docId) && (isStaffAdmin() || isPimpinan() || isUstaz() || isRecipientOrOwner(existing()));
+      allow list: if isStaffAdmin() || isPimpinan() || isUstaz() ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        (isSignedIn() && 'recipientUids' in resource.data && request.auth.uid in resource.data.recipientUids);
       allow create, update: if (isStaffAdmin() || isUstaz()) && isValidId(docId) && isValidOperationalRecord(incoming(), 'penilaian_cloud');
       allow delete: if isStaffAdmin() && isValidId(docId);
     }

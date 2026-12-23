@@ -299,6 +299,58 @@ class CloudRepository(
         )
     }
 
+    fun observeAppReleaseConfig(uid: String): Flow<AppReleaseConfig?> = flow {
+        if (uid.isBlank()) {
+            emit(null)
+            return@flow
+        }
+        val path = "app_meta/release_info"
+        emitAll(
+            db.collection("app_meta").document("release_info")
+                .snapshots()
+                .map { snap ->
+                    if (!snap.exists()) null
+                    else snap.toObject(AppReleaseConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    if (auth.currentUser?.uid == uid) {
+                        handleFirestoreError(firestoreError ?: error, OperationType.GET, path)
+                    }
+                    emit(null)
+                }
+        )
+    }
+
+    suspend fun saveAppReleaseConfig(config: AppReleaseConfig, updatedBy: String): Result<Unit> {
+        requireUserId()
+        val path = "app_meta/release_info"
+        return try {
+            val payload = hashMapOf<String, Any>(
+                "latestVersionName" to config.latestVersionName.trim().take(40),
+                "latestVersionCode" to config.latestVersionCode.coerceIn(1, 999999),
+                "apkDownloadUrl" to config.apkDownloadUrl.trim().take(500),
+                "webPageUrl" to config.webPageUrl.trim().take(500),
+                "versionJsonUrl" to config.versionJsonUrl.trim().take(500),
+                "releaseNotes" to config.releaseNotes.trim().take(2000),
+                "publishedDate" to config.publishedDate.trim().take(30),
+                "isForceUpdate" to config.isForceUpdate,
+                "updatedBy" to updatedBy.trim().take(120),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("app_meta").document("release_info").set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
     // --- Bootstrap Super Admin (Pengembang) synced to AI Studio Gmail ---
 
     suspend fun bootstrapSuperAdminIfEligible(user: FirebaseUser): Result<CloudUserProfile?> {
@@ -1533,7 +1585,8 @@ class CloudRepository(
     fun observeOperationalCollection(
         uid: String,
         collectionName: String,
-        ownerUidFilter: String? = null
+        ownerUidFilter: String? = null,
+        recipientUidFilter: String? = null
     ): Flow<List<CloudOperationalRecord>> = flow {
         callbackFlow {
             if (uid.isBlank()) {
@@ -1541,10 +1594,13 @@ class CloudRepository(
                 close()
                 return@callbackFlow
             }
-            val query = if (!ownerUidFilter.isNullOrBlank()) {
-                db.collection(collectionName).whereEqualTo("ownerUid", ownerUidFilter)
-            } else {
-                db.collection(collectionName)
+            val query = when {
+                !recipientUidFilter.isNullOrBlank() ->
+                    db.collection(collectionName).whereArrayContains("recipientUids", recipientUidFilter)
+                !ownerUidFilter.isNullOrBlank() ->
+                    db.collection(collectionName).whereEqualTo("ownerUid", ownerUidFilter)
+                else ->
+                    db.collection(collectionName)
             }
             val registration = query.addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1553,12 +1609,47 @@ class CloudRepository(
                     return@addSnapshotListener
                 }
                 val items = snap?.documents
-                    ?.mapNotNull { it.toObject(CloudOperationalRecord::class.java) }
+                    ?.mapNotNull { it.toObject(CloudOperationalRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
                     ?: emptyList()
                 trySend(items)
             }
             awaitClose { registration.remove() }
         }.collect { emit(it) }
+    }
+
+    suspend fun fetchSantriLookupWaliUids(nis: String): List<String> {
+        if (nis.isBlank()) return emptyList()
+        val docId = sanitizeFirestoreId(nis)
+        return try {
+            val snap = db.collection("santri_lookup").document(docId).get().await()
+            val lookup = snap.toObject(SantriLookup::class.java)
+            lookup?.waliUids?.filter { it.isNotBlank() }?.distinct().orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, "santri_lookup/$docId")
+            emptyList()
+        }
+    }
+
+    suspend fun updateSantriLookupWaliUids(nis: String, waliUids: List<String>): Result<Unit> {
+        requireUserId()
+        val docId = sanitizeFirestoreId(nis)
+        val path = "santri_lookup/$docId"
+        return try {
+            db.collection("santri_lookup").document(docId).update(
+                mapOf(
+                    "waliUids" to waliUids.filter { it.isNotBlank() }.distinct().take(20),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
     }
 
     suspend fun upsertOperationalRecord(
@@ -1569,22 +1660,29 @@ class CloudRepository(
         val docId = sanitizeFirestoreId(record.docKey)
         val path = "$collectionName/$docId"
         return try {
+            val payload = mutableMapOf<String, Any>(
+                "docKey" to docId,
+                "collectionType" to collectionName,
+                "ownerUid" to record.ownerUid.ifBlank { uid }.take(128),
+                "ownerEmail" to record.ownerEmail.trim().take(120),
+                "santriNis" to record.santriNis.trim().take(40),
+                "title" to record.title.trim().take(160),
+                "status" to record.status.trim().take(50),
+                "category" to record.category.trim().take(80),
+                "nominal" to record.nominal.coerceAtLeast(0L),
+                "dateIso" to record.dateIso.trim().take(30),
+                "payloadJson" to record.payloadJson.take(8000).ifBlank { "{}" },
+                "updatedBy" to (record.updatedBy.ifBlank { auth.currentUser?.email ?: uid }).take(120),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (record.targetAudience.isNotBlank()) {
+                payload["targetAudience"] = record.targetAudience.trim().take(80)
+            }
+            if (record.recipientUids.isNotEmpty()) {
+                payload["recipientUids"] = record.recipientUids.filter { it.isNotBlank() }.distinct().take(40)
+            }
             db.collection(collectionName).document(docId).set(
-                mapOf(
-                    "docKey" to docId,
-                    "collectionType" to collectionName,
-                    "ownerUid" to record.ownerUid.ifBlank { uid }.take(128),
-                    "ownerEmail" to record.ownerEmail.trim().take(120),
-                    "santriNis" to record.santriNis.trim().take(40),
-                    "title" to record.title.trim().take(160),
-                    "status" to record.status.trim().take(50),
-                    "category" to record.category.trim().take(80),
-                    "nominal" to record.nominal.coerceAtLeast(0L),
-                    "dateIso" to record.dateIso.trim().take(30),
-                    "payloadJson" to record.payloadJson.take(8000).ifBlank { "{}" },
-                    "updatedBy" to (record.updatedBy.ifBlank { auth.currentUser?.email ?: uid }).take(120),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ),
+                payload,
                 SetOptions.merge()
             ).await()
             Result.success(Unit)

@@ -84,7 +84,7 @@ fun KirimanUangScreen(vm: MainViewModel) {
     val isZakatShodaqohOnly = isAlumni || isJamaah || isUstaz || isPimpinan
     val canVerify = RoleAccess.canVerifyKirimanUang(role)
     val canDelete = RoleAccess.canDeleteData(role)
-    val canSend = true
+    val canSend = !canVerify
     val isMonitor = RoleAccess.isReadOnlyMonitor(role)
     val showRekeningTab = canVerify || isMonitor
     val showRekapSantriTab = showRekeningTab || isWali
@@ -147,12 +147,16 @@ fun KirimanUangScreen(vm: MainViewModel) {
         if (tab > maxTab) tab = 0
     }
 
-    LaunchedEffect(presetKeperluan) {
+    LaunchedEffect(presetKeperluan, canSend) {
         if (!presetKeperluan.isNullOrBlank()) {
-            val target = presetKeperluan!!
-            initialKeperluan = if (target in allowedKeperluanOptions) target else allowedKeperluanOptions.first()
-            tab = 0
-            showAddDialog = true
+            if (canSend) {
+                val target = presetKeperluan!!
+                initialKeperluan = if (target in allowedKeperluanOptions) target else allowedKeperluanOptions.first()
+                tab = 0
+                showAddDialog = true
+            } else {
+                tab = 2
+            }
             vm.requestKirimanPreset(null)
         }
     }
@@ -210,7 +214,7 @@ fun KirimanUangScreen(vm: MainViewModel) {
                     Tab(
                         selected = tab == 0,
                         onClick = { tab = 0 },
-                        text = { Text("Kiriman", maxLines = 1) },
+                        text = { Text(if (canVerify) "Transaksi" else "Kiriman", maxLines = 1) },
                         modifier = Modifier.testTag("tab_kiriman_uang")
                     )
                     Tab(
@@ -248,6 +252,34 @@ fun KirimanUangScreen(vm: MainViewModel) {
                                         Icon(Icons.Outlined.CallSplit, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("Kiriman Gabungan (${sendCandidates.size} Anak Terbagi Otomatis)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (canVerify && !isMonitor) {
+                        item(key = "info_admin_finance_manager") {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Emerald50,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "Mode Pengelola Keuangan: kelola verifikasi transaksi masuk & rekening tujuan pesantren. Fitur Kirim Uang hanya untuk Wali Santri, Ustaz, Pimpinan, Alumni, dan Jama'ah.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Emerald900
+                                    )
+                                    FilledTonalButton(
+                                        onClick = { tab = 2 },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_manage_rekening_quick")
+                                    ) {
+                                        Icon(Icons.Outlined.AccountBalance, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Kelola Rekening Pesantren")
                                     }
                                 }
                             }
@@ -477,11 +509,11 @@ fun KirimanUangScreen(vm: MainViewModel) {
                     if (filtered.isEmpty()) {
                         item(key = "empty_kiriman") {
                             EmptyStateCard(
-                                "Belum Ada Kiriman Uang",
-                                if (isZakatShodaqohOnly) {
-                                    "Tekan Kirim Zakat atau Kirim Shodaqoh untuk menyalurkan kontribusi beserta bukti transfer."
-                                } else {
-                                    "Tekan tombol Kirim Uang untuk mengirim Uang Bulanan, Uang Jajan, Zakat, atau Shodaqoh beserta bukti transfer."
+                                "Belum Ada Transaksi Masuk",
+                                when {
+                                    canVerify -> "Transaksi kiriman dari Wali Santri, Alumni, atau Jama'ah akan muncul otomatis di sini untuk diverifikasi."
+                                    isZakatShodaqohOnly -> "Tekan Kirim Zakat atau Kirim Shodaqoh untuk menyalurkan kontribusi beserta bukti transfer."
+                                    else -> "Tekan tombol Kirim Uang untuk mengirim Uang Bulanan, Uang Jajan, Zakat, atau Shodaqoh beserta bukti transfer."
                                 },
                                 Icons.Outlined.AccountBalanceWallet
                             )
@@ -663,7 +695,7 @@ fun KirimanUangScreen(vm: MainViewModel) {
         }
     }
 
-    if (showAddDialog) {
+    if (canSend && showAddDialog) {
         KirimUangFormDialog(
             initialKeperluan = initialKeperluan,
             allowedKeperluanOptions = allowedKeperluanOptions,
@@ -728,7 +760,7 @@ fun KirimanUangScreen(vm: MainViewModel) {
         )
     }
 
-    if (showBatchDialog && sendCandidates.size >= 2) {
+    if (canSend && showBatchDialog && sendCandidates.size >= 2) {
         MultiChildKirimanDialog(
             children = sendCandidates,
             rekeningList = activeRekening,

@@ -121,7 +121,17 @@ fun KegiatanScreen(vm: MainViewModel) {
                     OutlinedTextField(waktu, { waktu = it }, label = { Text("Waktu") }, singleLine = true)
                     OutlinedTextField(lokasi, { lokasi = it }, label = { Text("Lokasi") }, singleLine = true)
                     OutlinedTextField(pj, { pj = it }, label = { Text("Penanggung Jawab") }, singleLine = true)
-                    OutlinedTextField(peserta, { peserta = it }, label = { Text("Peserta") }, singleLine = true)
+                    Text("Target Penerima Notifikasi", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("Semua Pengguna", "Semua Santri", "Wali Santri", "Ustaz", "Alumni", "Jama'ah")) { preset ->
+                            FilterChip(
+                                selected = peserta.equals(preset, ignoreCase = true),
+                                onClick = { peserta = preset },
+                                label = { Text(preset) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(peserta, { peserta = it }, label = { Text("Peserta / Kategori") }, singleLine = true)
                     OutlinedTextField(desk, { desk = it }, label = { Text("Deskripsi") })
                 }
             },
@@ -210,7 +220,7 @@ fun PengumumanScreen(vm: MainViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(judul, { judul = it }, label = { Text("Judul Pengumuman") })
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(listOf("Semua Pengguna", "Wali Santri", "Ustaz", "Pengurus")) { t ->
+                        items(listOf("Semua Pengguna", "Wali Santri", "Ustaz", "Alumni", "Jama'ah", "Pengurus")) { t ->
                             FilterChip(target == t, { target = t }, label = { Text(t) })
                         }
                     }
@@ -1024,6 +1034,9 @@ fun PengaturanScreen(vm: MainViewModel, onSignOut: () -> Unit = { vm.logout() })
     val user by vm.currentUser.collectAsStateWithLifecycle()
     val cloudProfile by vm.cloudProfile.collectAsStateWithLifecycle()
     val isSyncing by vm.isSyncingCloud.collectAsStateWithLifecycle()
+    val appReleaseConfig by vm.appReleaseConfig.collectAsStateWithLifecycle()
+    val isCheckingUpdate by vm.isCheckingUpdate.collectAsStateWithLifecycle()
+    val updateStatusNote by vm.updateStatusNote.collectAsStateWithLifecycle()
 
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.setCustomLogoUri(uri.toString())
@@ -1168,6 +1181,27 @@ fun PengaturanScreen(vm: MainViewModel, onSignOut: () -> Unit = { vm.logout() })
                     AlarmToggleRow("Pengumuman Pesantren", config.notifPengumuman) { vm.setNotifPref("notif_pengumuman", it) }
                     AlarmToggleRow("Pengingat Waktu Sholat", config.notifSholat) { vm.setNotifPref("notif_sholat", it) }
                 }
+            }
+        }
+
+        item(key = "app_share_update_card") {
+            AppShareAndUpdateCard(
+                release = appReleaseConfig,
+                isChecking = isCheckingUpdate,
+                updateStatusNote = updateStatusNote,
+                onCheckUpdate = { vm.checkForAppUpdate(manual = true) },
+                onOpenUpdateDialog = { vm.openUpdateDialog() },
+                onNotify = { vm.showMessage(it) }
+            )
+        }
+
+        if (RoleAccess.canPromoteAdmin(role)) {
+            item(key = "super_admin_release_card") {
+                SuperAdminReleaseManagerCard(
+                    currentRelease = appReleaseConfig,
+                    onSaveRelease = { vm.saveAppReleaseConfig(it) },
+                    onNotify = { vm.showMessage(it) }
+                )
             }
         }
 

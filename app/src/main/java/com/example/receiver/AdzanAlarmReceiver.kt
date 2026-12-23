@@ -55,7 +55,12 @@ class AdzanAlarmReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setContentIntent(contentPi)
 
-        val playbackUri = AdzanAudioHelper.resolvePlaybackUri(soundMode, customAdzanUri)
+        val playbackUri = AdzanAudioHelper.resolvePlaybackUri(
+            context = context,
+            soundMode = soundMode,
+            customUri = customAdzanUri,
+            allowStream = false
+        )
         if (playbackUri == null) {
             builder.setSilent(true)
         } else {

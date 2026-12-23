@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Download MY RIMUT — Pondok Pesantren Riyadlul Muttaqien</title>
+  <meta name="description" content="Unduh aplikasi resmi Android MY RIMUT gratis langsung dari web tanpa Google Play. Selalu terbarui otomatis melalui GitHub Releases." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --emerald-950: #06281d;
+      --emerald-900: #0d4a36;
+      --emerald-800: #146248;
+      --emerald-50: #edf7f2;
+      --gold-600: #b88a1e;
+      --gold-400: #e0b84f;
+      --gold-50: #fdf8e8;
+      --ivory: #f8f7f2;
+      --ink: #17211d;
+      --muted: #52625c;
+      --border: #dce4e0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--ivory);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hero {
+      background: linear-gradient(160deg, var(--emerald-950) 0%, var(--emerald-900) 58%, var(--emerald-800) 100%);
+      color: #fff;
+      padding: 48px 20px 64px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-inner {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .logo-badge {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 18px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1.5px solid rgba(224, 184, 79, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold-400);
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(30px, 6vw, 44px);
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: rgba(255, 255, 255, 0.86);
+      max-width: 520px;
+      margin: 0 auto 24px;
+    }
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 22px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold-400);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--gold-400);
+      color: var(--emerald-950);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 15px 28px;
+      border-radius: 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); background: #ecc968; }
+    .btn-primary[aria-disabled="true"] {
+      opacity: 0.65;
+      pointer-events: none;
+    }
+    .container {
+      max-width: 720px;
+      margin: -34px auto 48px;
+      padding: 0 16px;
+      position: relative;
+      z-index: 2;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(13, 74, 54, 0.06);
+    }
+    .card h2 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--emerald-900);
+      margin-bottom: 10px;
+    }
+    .notes {
+      background: var(--emerald-50);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 14px;
+      white-space: pre-line;
+      color: var(--emerald-950);
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+    .steps {
+      list-style: none;
+      display: grid;
+      gap: 12px;
+      counter-reset: step;
+    }
+    .steps li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      font-size: 14px;
+    }
+    .steps li::before {
+      counter-increment: step;
+      content: counter(step);
+      flex: 0 0 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--emerald-900);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .tip {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--gold-50);
+      border: 1px solid #eed99f;
+      font-size: 13px;
+      color: #5c4308;
+    }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 16px 36px;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="logo-badge" aria-hidden="true">
+        <svg width="42" height="42" viewBox="0 0 48 48" fill="none">
+          <path d="M24 6C18.5 11.5 10 15.5 10 24.5V40H38V24.5C38 15.5 29.5 11.5 24 6Z" stroke="#E0B84F" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M19 40V30C19 27.2 21.2 25 24 25C26.8 25 29 27.2 29 30V40" stroke="#FFFFFF" stroke-width="2.4"/>
+          <circle cx="24" cy="18" r="3" fill="#E0B84F"/>
+        </svg>
+      </div>
+      <div class="eyebrow">Pondok Pesantren Riyadlul Muttaqien</div>
+      <h1>MY RIMUT</h1>
+      <p class="subtitle">
+        Aplikasi resmi pengelolaan pendidikan, tagihan santri, penilaian, kajian kitab kuning, jadwal sholat & adzan, serta informasi pesantren — gratis tanpa Google Play.
+      </p>
+      <div class="version-pill">
+        <span class="dot"></span>
+        <span id="version-label">Memuat versi terbaru...</span>
+      </div>
+      <div>
+        <a id="download-btn" class="btn-primary" href="#" aria-disabled="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span id="download-btn-text">Download APK Terbaru</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Catatan Pembaruan Terbaru</h2>
+      <div id="release-notes" class="notes">Memeriksa informasi rilis terbaru dari server...</div>
+      <div class="meta-row">
+        <span>Tanggal rilis: <strong id="published-date">-</strong></span>
+        <span>Kode versi: <strong id="version-code">-</strong></span>
+        <span>Platform: <strong>Android 7.0+ (APK Resmi)</strong></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Cara Pasang & Perbarui di HP Android</h2>
+      <ol class="steps">
+        <li>Tekan tombol <strong>Download APK Terbaru</strong> di atas hingga file selesai diunduh.</li>
+        <li>Buka file APK dari notifikasi HP atau folder <strong>Download</strong>.</li>
+        <li>Jika diminta, aktifkan izin <strong>"Izinkan dari sumber ini"</strong> untuk browser Anda.</li>
+        <li>Tekan <strong>Instal</strong> (atau <strong>Perbarui</strong> bila aplikasi lama sudah terpasang).</li>
+      </ol>
+      <div class="tip">
+        <strong>Pembaruan Otomatis:</strong> Setiap kali versi baru diterbitkan di GitHub Releases, aplikasi MY RIMUT yang sudah terpasang akan otomatis menampilkan dialog pembaruan — data dan akun Anda tetap aman tanpa perlu menghapus aplikasi lama.
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    &copy; 2026 MY RIMUT — Pondok Pesantren Riyadlul Muttaqien • Didistribusikan gratis via GitHub Releases &amp; GitHub Pages.
+  </footer>
+
+  <script>
+    (async function () {
+      const versionLabel = document.getElementById('version-label');
+      const notesEl = document.getElementById('release-notes');
+      const dateEl = document.getElementById('published-date');
+      const codeEl = document.getElementById('version-code');
+      const dlBtn = document.getElementById('download-btn');
+      const dlText = document.getElementById('download-btn-text');
+
+      try {
+        const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const vName = data.versionName || '1.0';
+        const vCode = data.versionCode || 1;
+        versionLabel.textContent = 'Versi Terbaru: v' + vName + ' (Kode ' + vCode + ')';
+        notesEl.textContent = data.releaseNotes || 'Pembaruan performa dan stabilitas aplikasi.';
+        dateEl.textContent = data.publishedDate || '-';
+        codeEl.textContent = String(vCode);
+
+        if (data.apkDownloadUrl && data.apkDownloadUrl.startsWith('https://')) {
+          dlBtn.href = data.apkDownloadUrl;
+          dlBtn.setAttribute('aria-disabled', 'false');
+          dlText.textContent = 'Download APK v' + vName;
+        } else {
+          dlText.textContent = 'Tautan APK Sedang Disiapkan';
+        }
+      } catch (e) {
+        versionLabel.textContent = 'Informasi versi tidak tersedia';
+        notesEl.textContent = 'Silakan muat ulang halaman atau cek rilis terbaru di halaman GitHub Releases repositori ini.';
+      }
+    })();
+  </script>
+</body>
+</html>

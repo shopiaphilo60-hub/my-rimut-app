@@ -61,6 +61,8 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
     var showCityPicker by remember { mutableStateOf(false) }
     var showCalendarDialog by remember { mutableStateOf(false) }
     var isPreviewPlaying by remember { mutableStateOf(false) }
+    var downloadingOptionId by remember { mutableStateOf<String?>(null) }
+    var cacheRevision by remember { mutableStateOf(0) }
     val todaySchedule = remember(settings) { PrayerTimeCalculator.calculate(settings) }
     val weeklySchedule = remember(settings) { PrayerTimeCalculator.calculateNextDays(settings, 7) }
     var nextPrayer by remember(settings) { mutableStateOf(PrayerTimeCalculator.getNextPrayerAndCountdown(settings)) }
@@ -507,13 +509,17 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                             HorizontalDivider()
                             Text("Pilih Suara Adzan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
-                                "Pilih nada bawaan atau unggah file audio adzan sendiri (MP3/M4A/WAV, maks. 25 MB).",
+                                "Pilih suara adzan (streaming langsung atau unduh untuk pemutaran alarm offline) atau unggah file audio sendiri (maks. 25 MB).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 AdzanToneOptions.builtInOptions.forEach { opt ->
                                     val selected = normalizedSound == opt.id
+                                    val isDownloaded = remember(opt.id, cacheRevision) {
+                                        opt.streamUrl != null && AdzanAudioHelper.isDownloaded(context, opt.id)
+                                    }
+                                    val isDownloadingThis = downloadingOptionId == opt.id
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -525,14 +531,84 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                                         modifier = Modifier.fillMaxWidth().testTag("tone_option_${opt.id.lowercase()}")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             RadioButton(selected = selected, onClick = null)
-                                            Column(modifier = Modifier.weight(1f)) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(opt.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                                 Text(opt.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                val badgeText = when {
+                                                    opt.streamUrl == null -> "Bawaan"
+                                                    isDownloaded -> "Offline Siap"
+                                                    else -> "Streaming"
+                                                }
+                                                val (badgeBg, badgeFg) = when {
+                                                    opt.streamUrl == null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                                                    isDownloaded -> Emerald50 to Emerald800
+                                                    else -> StatusInfoBg to StatusInfo
+                                                }
+                                                Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
+                                                    Text(
+                                                        badgeText,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = badgeFg,
+                                                        fontWeight = FontWeight.Medium,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            if (opt.streamUrl != null) {
+                                                if (isDownloadingThis) {
+                                                    Box(
+                                                        modifier = Modifier.size(48.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                                    }
+                                                } else if (isDownloaded) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            AdzanAudioHelper.deleteCachedAudio(context, opt.id)
+                                                            cacheRevision++
+                                                            vm.showMessage("Cache offline ${opt.label} dihapus.")
+                                                        },
+                                                        modifier = Modifier.testTag("btn_del_adzan_${opt.id.lowercase()}")
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Outlined.DeleteOutline,
+                                                            contentDescription = "Hapus audio offline ${opt.label}",
+                                                            tint = MaterialTheme.colorScheme.error,
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                    }
+                                                } else {
+                                                    IconButton(
+                                                        onClick = {
+                                                            downloadingOptionId = opt.id
+                                                            scope.launch {
+                                                                val res = AdzanAudioHelper.downloadAdzanAudio(context, opt)
+                                                                downloadingOptionId = null
+                                                                res.onSuccess {
+                                                                    cacheRevision++
+                                                                    vm.showMessage("${opt.label} tersimpan untuk alarm offline.")
+                                                                }.onFailure { err ->
+                                                                    vm.showMessage(err.message ?: "Gagal mengunduh audio adzan.")
+                                                                }
+                                                            }
+                                                        },
+                                                        enabled = downloadingOptionId == null,
+                                                        modifier = Modifier.testTag("btn_dl_adzan_${opt.id.lowercase()}")
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Outlined.DownloadForOffline,
+                                                            contentDescription = "Unduh offline ${opt.label}",
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(22.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -606,15 +682,26 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                                             AdzanAudioHelper.stopPreview()
                                             isPreviewPlaying = false
                                         } else {
+                                            val label = AdzanToneOptions.labelFor(settings.soundMode, settings.customAdzanName)
                                             val res = AdzanAudioHelper.playPreview(
                                                 context = context,
                                                 soundMode = settings.soundMode,
                                                 customUri = settings.customAdzanUri,
-                                                onComplete = { isPreviewPlaying = false }
+                                                onPrepared = {
+                                                    isPreviewPlaying = true
+                                                },
+                                                onComplete = { isPreviewPlaying = false },
+                                                onError = { msg ->
+                                                    isPreviewPlaying = false
+                                                    vm.showMessage(msg)
+                                                }
                                             )
-                                            res.onSuccess {
+                                            res.onSuccess { isStreaming ->
                                                 isPreviewPlaying = true
-                                                vm.showMessage("Memutar pratinjau ${AdzanToneOptions.labelFor(settings.soundMode, settings.customAdzanName)}.")
+                                                vm.showMessage(
+                                                    if (isStreaming) "Streaming pratinjau $label..."
+                                                    else "Memutar pratinjau $label."
+                                                )
                                             }.onFailure { err ->
                                                 isPreviewPlaying = false
                                                 vm.showMessage(err.message ?: "Tidak dapat memutar suara.")

@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,9 @@ import com.example.R
 import com.example.data.model.AppRoute
 import com.example.data.model.RoleAccess
 import com.example.data.model.UserRole
+import com.example.ui.components.AppUpdateAvailableDialog
 import com.example.ui.components.DigitalKuitansiDialog
+import com.example.ui.components.NotificationCenterSheet
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.MainViewModel
@@ -116,6 +119,10 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
     val role by vm.currentRole.collectAsStateWithLifecycle()
     val config by vm.appConfig.collectAsStateWithLifecycle()
     val receiptDialog by vm.receiptDialog.collectAsStateWithLifecycle()
+    val updateDialogRelease by vm.updateDialogRelease.collectAsStateWithLifecycle()
+    val inAppNotifications by vm.inAppNotifications.collectAsStateWithLifecycle()
+    val unreadNotifCount by vm.unreadNotifCount.collectAsStateWithLifecycle()
+    var showNotifSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
 
@@ -291,8 +298,21 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                                 }
                             },
                             actions = {
-                                IconButton(onClick = { currentRoute = AppRoute.PENGUMUMAN }) {
-                                    Icon(Icons.Outlined.Notifications, contentDescription = "Pengumuman")
+                                IconButton(
+                                    onClick = { showNotifSheet = true },
+                                    modifier = Modifier.testTag("topbar_notif_bell")
+                                ) {
+                                    BadgedBox(
+                                        badge = {
+                                            if (unreadNotifCount > 0) {
+                                                Badge {
+                                                    Text(if (unreadNotifCount > 9) "9+" else unreadNotifCount.toString())
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Outlined.Notifications, contentDescription = "Pusat Notifikasi")
+                                    }
                                 }
                                 IconButton(onClick = { currentRoute = AppRoute.PENGATURAN }) {
                                     Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan")
@@ -376,5 +396,26 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
 
     receiptDialog?.let { data ->
         DigitalKuitansiDialog(data = data, onDismiss = { vm.dismissReceipt() })
+    }
+
+    if (showNotifSheet) {
+        NotificationCenterSheet(
+            items = inAppNotifications,
+            onDismiss = { showNotifSheet = false },
+            onMarkAllRead = { vm.markAllNotificationsRead() },
+            onOpenNotification = { item, route ->
+                vm.markNotificationRead(item.id)
+                showNotifSheet = false
+                currentRoute = route
+            }
+        )
+    }
+
+    updateDialogRelease?.let { release ->
+        AppUpdateAvailableDialog(
+            release = release,
+            onDismiss = { vm.dismissUpdateDialog() },
+            onNotify = { vm.showMessage(it) }
+        )
     }
 }
