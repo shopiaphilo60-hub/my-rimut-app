@@ -83,7 +83,10 @@ jobs:
             exit 1
           fi
 
-          echo "$KEYSTORE_B64" | base64 --decode > my-upload-key.jks
+          printf '%s' "$KEYSTORE_B64" \
+            | sed '/-----BEGIN CERTIFICATE-----/d; /-----END CERTIFICATE-----/d' \
+            | tr -d '\r\n ' \
+            | base64 --decode > my-upload-key.jks
 
           keytool -list \
             -keystore my-upload-key.jks \
