@@ -3302,21 +3302,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             AppUpdateHelper.fetchRemoteVersionJson(jsonUrl)
                 .onSuccess { remote ->
-                    val merged = AppUpdateHelper.mergeLatestRelease(_appReleaseConfig.value, remote)
-                    _appReleaseConfig.value = merged
-                    if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
-                        _updateStatusNote.value = "Tersedia versi terbaru v${merged.latestVersionName}!"
-                        if (manual || merged.latestVersionCode >
-                                dismissedUpdateVersionCode) { 
-                            _updateDialogRelease.value = merged 
-                        }
-                        }
-                    } else {
-                        val msg = "Aplikasi sudah versi terbaru (v${com.example.BuildConfig.VERSION_NAME})."
-                        _updateStatusNote.value = msg
-                        if (manual) showMessage(msg)
-                    }
+            val merged = AppUpdateHelper.mergeLatestRelease(
+                _appReleaseConfig.value,
+                remote
+            )
+            _appReleaseConfig.value = merged
+        
+            if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
+                _updateStatusNote.value =
+                    "Tersedia versi terbaru v${merged.latestVersionName}!"
+        
+                if (manual || merged.latestVersionCode > dismissedUpdateVersionCode) {
+                    _updateDialogRelease.value = merged
                 }
+            } else {
+                val msg = "Aplikasi sudah versi terbaru (v${com.example.BuildConfig.VERSION_NAME})."
+                _updateStatusNote.value = msg
+                if (manual) showMessage(msg)
+            }
+        }
                 .onFailure { err ->
                     val note = err.message ?: "Gagal memeriksa pembaruan dari web."
                     _updateStatusNote.value = note
