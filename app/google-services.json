@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "17772763813-6sm74ukaaaervi71tn08n9hrsdk5f7lo.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.riyadlulmuttaqien.myrimut.fjpcgi",
+            "certificate_hash": "9328721a02b15e68748d2d615827c5c8c01cecdd"
+          }
+        },
+        {
           "client_id": "17772763813-tet17r4t8iae96v2l18hcobtsqeiea6l.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
