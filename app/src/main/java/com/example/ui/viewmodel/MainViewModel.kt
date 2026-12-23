@@ -369,7 +369,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             val merged = AppUpdateHelper.mergeLatestRelease(cloudRel, _appReleaseConfig.value)
                             _appReleaseConfig.value = merged
                             if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
-                                if (merged.isForceUpdate || merged.latestVersionCode > dismissedUpdateVersionCode) {
+                                if (merged.latestVersionCode > dismissedUpdateVersionCode) {
                                     _updateDialogRelease.value = merged
                                 }
                             }
@@ -3306,8 +3306,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _appReleaseConfig.value = merged
                     if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
                         _updateStatusNote.value = "Tersedia versi terbaru v${merged.latestVersionName}!"
-                        if (manual || merged.isForceUpdate || merged.latestVersionCode > dismissedUpdateVersionCode) {
-                            _updateDialogRelease.value = merged
+                        if (manual || merged.latestVersionCode >
+                                dismissedUpdateVersionCode) { 
+                            _updateDialogRelease.value = merged 
+                        }
                         }
                     } else {
                         val msg = "Aplikasi sudah versi terbaru (v${com.example.BuildConfig.VERSION_NAME})."
@@ -3334,13 +3336,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissUpdateDialog() {
-        val current = _updateDialogRelease.value
-        if (current?.isForceUpdate == true) return
-        if (current != null) {
-            dismissedUpdateVersionCode = maxOf(dismissedUpdateVersionCode, current.latestVersionCode)
-        }
-        _updateDialogRelease.value = null
+    val current = _updateDialogRelease.value
+    if (current != null) {
+        dismissedUpdateVersionCode = maxOf(
+            dismissedUpdateVersionCode,
+            current.latestVersionCode
+        )
     }
+    _updateDialogRelease.value = null
+}
 
     fun saveAppReleaseConfig(config: AppReleaseConfig) {
         if (!RoleAccess.canPromoteAdmin(currentRole.value)) {
