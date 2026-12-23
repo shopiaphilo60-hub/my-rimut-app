@@ -93,7 +93,7 @@ fun AppUpdateAvailableDialog(
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    if (release.isForceUpdate) "Pembaruan Wajib Tersedia" else "Pembaruan Aplikasi Tersedia",
+                    if (release.isForceUpdate)  "Pembaruan Aplikasi Tersedia",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
@@ -206,7 +206,7 @@ fun AppUpdateAvailableDialog(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("btn_dismiss_app_update")
                     ) {
-                        Text(if (release.isForceUpdate) "Lewati" else "Nanti Saja")
+                        Text(if (release.isForceUpdate) "Lewati")
                     }
                 }
             }
@@ -402,8 +402,8 @@ fun SuperAdminReleaseManagerCard(
     var releaseNotes by remember(currentRelease?.releaseNotes) {
         mutableStateOf(currentRelease?.releaseNotes.orEmpty())
     }
-    var isForceUpdate by remember(currentRelease?.isForceUpdate) {
-        mutableStateOf(currentRelease?.isForceUpdate ?: false)
+    var isForceUpdate by remember {
+        mutableStateOf(false)
     }
 
     ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -495,8 +495,7 @@ fun SuperAdminReleaseManagerCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Wajibkan Pembaruan (Tidak Bisa Dilewati)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Switch(checked = isForceUpdate, onCheckedChange = { isForceUpdate = it })
+                    Text("Pembaruan selalu bersifat opsional", style = MaterialTheme.typography.bodySmall)
                 }
                 Button(
                     onClick = {
@@ -524,7 +523,7 @@ fun SuperAdminReleaseManagerCard(
                                         versionJsonUrl = cleanJson,
                                         releaseNotes = releaseNotes.trim(),
                                         publishedDate = Formatters.todayIso(),
-                                        isForceUpdate = isForceUpdate
+                                        isForceUpdate = false
                                     )
                                 )
                             }
