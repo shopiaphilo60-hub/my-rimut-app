@@ -1,9 +1,9 @@
 {
-  "versionName": "1.0",
-  "versionCode": 1,
-  "apkDownloadUrl": "",
-  "webPageUrl": "",
-  "releaseNotes": "Rilis perdana MY RIMUT online dengan sinkronisasi cloud real-time, notifikasi kategori, dan pilihan suara adzan streaming & offline.",
+  "versionName": "1.0.1",
+  "versionCode": 2,
+  "apkDownloadUrl": "https://github.com/shopiaphilo60-hub/my-rimut-app/releases/download/v1.0.1/MY-RIMUT-v1.0.1.apk",
+  "webPageUrl": "https://shopiaphilo60-hub.github.io/my-rimut-app/",
+  "releaseNotes": "Pembaruan fitur dan peningkatan stabilitas MY RIMUT.",
   "publishedDate": "2026-12-23",
   "isForceUpdate": false
 }
