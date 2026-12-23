@@ -83,6 +83,19 @@ jobs:
             echo "::warning::Secret KEYSTORE_BASE64 belum diatur — menggunakan APK debug untuk pengujian. Atur secrets agar pembaruan menimpa aplikasi lama secara konsisten."
           fi
 
+      - name: Generate Debug Keystore
+        if: steps.signing.outputs.mode == 'debug'
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          
       - name: Build APK
         shell: bash
         env:
