@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "17772763813-g9oru56chesg4sl2dcgvcblmu2tchqq6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.riyadlulmuttaqien.myrimut.fjpcgi",
+            "certificate_hash": "f776b58b1c8fa0ed219e0470167b754cebf5afbf"
+          }
+        },
+        {
           "client_id": "17772763813-tet17r4t8iae96v2l18hcobtsqeiea6l.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
