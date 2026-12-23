@@ -91,12 +91,18 @@ fun AppUpdateAvailableDialog(
             )
         },
         title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Pembaruan Aplikasi Tersedia")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    "Pembaruan Aplikasi Tersedia",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
+            }
+        }
                 StatusPill(
                     text = "v${BuildConfig.VERSION_NAME} → v${release.latestVersionName}",
                     containerColor = Gold50,
