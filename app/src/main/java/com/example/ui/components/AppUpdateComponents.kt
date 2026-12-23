@@ -206,7 +206,7 @@ fun AppUpdateAvailableDialog(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("btn_dismiss_app_update")
                     ) {
-                        Text(if (release.isforceUpdate) "Lewati" else "Nanti Saja")
+                        Text(if (release.isForceUpdate) "Lewati" else "Nanti Saja")
                     }
                 }
             }
