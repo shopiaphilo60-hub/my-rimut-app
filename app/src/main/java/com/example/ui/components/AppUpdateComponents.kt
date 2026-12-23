@@ -92,8 +92,7 @@ fun AppUpdateAvailableDialog(
         },
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    if (release.isForceUpdate)  "Pembaruan Aplikasi Tersedia",
+                Text("Pembaruan Aplikasi Tersedia")
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
@@ -253,7 +252,7 @@ fun AppShareAndUpdateCard(
 
             Text(
                 "Versi terpasang: v${BuildConfig.VERSION_NAME} (Kode ${BuildConfig.VERSION_CODE})" +
-                    (if (updateStatusNote.isNotBlank()) "\n$updateStatusNote" else "",
+                    (if (updateStatusNote.isNotBlank()) "\n$updateStatusNote" else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
