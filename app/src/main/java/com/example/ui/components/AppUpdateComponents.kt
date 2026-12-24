@@ -90,26 +90,25 @@ fun AppUpdateAvailableDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    "Pembaruan Aplikasi Tersedia",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-                StatusPill(
-                    text = "v${BuildConfig.VERSION_NAME} → v${release.latestVersionName}",
-                    containerColor = Gold50,
-                    contentColor = Gold700
-                )
-            }
-        },
+     title = {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            "Pembaruan Aplikasi Tersedia",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+
+        StatusPill(
+            text = "v${BuildConfig.VERSION_NAME} → v${release.latestVersionName}",
+            containerColor = Gold50,
+            contentColor = Gold700
+        )
+    }
+},
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (release.releaseNotes.isNotBlank()) {
@@ -406,9 +405,6 @@ fun SuperAdminReleaseManagerCard(
     }
     var releaseNotes by remember(currentRelease?.releaseNotes) {
         mutableStateOf(currentRelease?.releaseNotes.orEmpty())
-    }
-    var isForceUpdate by remember {
-        mutableStateOf(false)
     }
 
     ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
