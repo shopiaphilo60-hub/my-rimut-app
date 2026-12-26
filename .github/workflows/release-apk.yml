@@ -35,7 +35,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -102,17 +102,17 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
           # Accept all Android SDK licenses non-interactively
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
 
           # Install required platform-tools, build-tools, and API 37.0 platform
-          "$SDKMANAGER" --install "platform-tools" "build-tools;36.0.0" || true
-          "$SDKMANAGER" --install "build-tools;37.0.0" || true
-          if ! "$SDKMANAGER" --install "platforms;android-37.0"; then
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platform-tools" "build-tools;36.0.0" || true
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "build-tools;37.0.0" || true
+          if ! "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-37.0"; then
             echo "::warning::platforms;android-37.0 gagal dipasang langsung, mencoba platforms;android-37..."
-            "$SDKMANAGER" --install "platforms;android-37" || true
+            "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-37" || true
           fi
 
-          # Ensure android-37.0 <-> android-37 symlink compatibility for Ubuntu runners
+          # Ensure android-37.0 <-> android-37 symlink compatibility on Ubuntu runners
           if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
             ln -s android-37.0 "$SDK_DIR/platforms/android-37"
           elif [ -d "$SDK_DIR/platforms/android-37" ] && [ ! -e "$SDK_DIR/platforms/android-37.0" ]; then
@@ -126,11 +126,13 @@ jobs:
 
           if [ ! -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -d "$SDK_DIR/platforms/android-37" ]; then
             echo "::error::Android SDK Platform 37 (android-37.0) tidak tersedia di $SDK_DIR/platforms."
+            echo "### Gagal Menyiapkan Android SDK" >> "$GITHUB_STEP_SUMMARY"
+            echo "Platform \`platforms;android-37.0\` belum terpasang di runner." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -148,8 +150,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            VNAME="$(echo "$INPUT_VERSION_NAME" | xargs)"
-            VCODE="$(echo "$INPUT_VERSION_CODE" | xargs)"
+            VNAME="$(printf '%s' "$INPUT_VERSION_NAME" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            VCODE="$(printf '%s' "$INPUT_VERSION_CODE" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
             NOTES="$INPUT_RELEASE_NOTES"
           else
             TAG="$REF_NAME"
@@ -180,6 +182,7 @@ jobs:
             echo "${EOF_DELIM}"
           } >> "$GITHUB_OUTPUT"
 
+          printf '%s\n' "$NOTES" > /tmp/release_notes.txt
           echo "Building MY RIMUT v${VNAME} (versionCode=${VCODE})"
 
       - name: Check Firebase google-services.json
@@ -199,41 +202,84 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::Secret KEYSTORE_BASE64 belum diatur di GitHub (Settings -> Secrets and variables -> Actions)."
-            exit 1
-          fi
-          if [ -z "$STORE_PASSWORD" ]; then
-            echo "::error::Secret STORE_PASSWORD belum diatur di GitHub (Settings -> Secrets and variables -> Actions)."
-            exit 1
-          fi
-          if [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Secret KEY_PASSWORD belum diatur di GitHub (Settings -> Secrets and variables -> Actions)."
+          MISSING=""
+          [ -z "$KEYSTORE_B64" ] && MISSING="${MISSING} KEYSTORE_BASE64"
+          [ -z "$STORE_PASSWORD" ] && MISSING="${MISSING} STORE_PASSWORD"
+          [ -z "$KEY_PASSWORD" ] && MISSING="${MISSING} KEY_PASSWORD"
+
+          if [ -n "$MISSING" ]; then
+            echo "::error::Secret GitHub belum diatur:${MISSING}. Buka Settings -> Secrets and variables -> Actions."
+            {
+              echo "### Secret Signing Belum Lengkap"
+              echo "Tambahkan secret berikut di **Settings -> Secrets and variables -> Actions**:"
+              echo "- \`${MISSING# }\`"
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
-          if ! printf '%s' "$KEYSTORE_B64" \
-            | sed '/-----BEGIN/d; /-----END/d' \
-            | tr -d '\r\n ' \
-            | base64 --decode > my-upload-key.jks; then
-            echo "::error::Gagal mendekode KEYSTORE_BASE64. Pastikan isi secret adalah base64 valid dari file .jks/.keystore."
-            exit 1
-          fi
+          python3 - <<'PY'
+          import base64, os, re, sys
 
-          if [ ! -s my-upload-key.jks ]; then
-            echo "::error::File keystore hasil dekode KEYSTORE_BASE64 kosong."
-            exit 1
-          fi
+          raw = os.environ["KEYSTORE_B64"]
+          # Remove UTF-8 BOM, PEM headers/footers, wrapping quotes, and all whitespace
+          raw = raw.lstrip("\ufeff").strip()
+          if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+              raw = raw[1:-1]
+          lines = [
+              ln for ln in raw.splitlines()
+              if not ln.strip().startswith("-----BEGIN")
+              and not ln.strip().startswith("-----END")
+          ]
+          cleaned = re.sub(r"\s+", "", "".join(lines))
+          if not cleaned:
+              print("::error::KEYSTORE_BASE64 kosong setelah dibersihkan.", flush=True)
+              sys.exit(1)
+
+          # Support both standard and URL-safe Base64
+          cleaned = cleaned.replace("-", "+").replace("_", "/")
+          rem = len(cleaned) % 4
+          if rem == 1:
+              print("::error::Panjang KEYSTORE_BASE64 tidak valid (kemungkinan terpotong saat disalin).", flush=True)
+              sys.exit(1)
+          if rem:
+              cleaned += "=" * (4 - rem)
+
+          try:
+              data = base64.b64decode(cleaned, validate=True)
+          except Exception as exc:
+              print(f"::error::Gagal mendekode KEYSTORE_BASE64: {exc}", flush=True)
+              sys.exit(1)
+
+          if len(data) < 64:
+              print("::error::File hasil dekode KEYSTORE_BASE64 terlalu kecil/rusak.", flush=True)
+              sys.exit(1)
+
+          with open("my-upload-key.jks", "wb") as f:
+              f.write(data)
+          print(f"Decoded my-upload-key.jks ({len(data)} bytes).")
+          PY
 
           if ! LIST_OUT="$(keytool -list -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" 2>&1)"; then
-            echo "::error::Gagal membuka keystore. Periksa kembali STORE_PASSWORD atau pastikan KEYSTORE_BASE64 bukan rusak/terpotong."
+            echo "::error::Gagal membuka keystore. Periksa STORE_PASSWORD atau pastikan KEYSTORE_BASE64 berasal dari file keystore yang benar."
             echo "$LIST_OUT"
+            {
+              echo "### Gagal Membuka Keystore"
+              echo "Periksa \`STORE_PASSWORD\` dan pastikan \`KEYSTORE_BASE64\` berisi Base64 penuh dari file \`.jks\`/\`.keystore\`."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
           if ! keytool -list -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" -alias upload > /dev/null 2>&1; then
             echo "::error::Alias 'upload' tidak ditemukan di dalam keystore! Alias yang tersedia:"
-            printf '%s\n' "$LIST_OUT" | grep -E "PrivateKeyEntry|trustedCertEntry" || printf '%s\n' "$LIST_OUT"
+            FOUND_ALIASES="$(printf '%s\n' "$LIST_OUT" | grep -E "PrivateKeyEntry|trustedCertEntry" || printf '%s\n' "$LIST_OUT")"
+            printf '%s\n' "$FOUND_ALIASES"
+            {
+              echo "### Alias Keystore Tidak Cocok"
+              echo "Konfigurasi proyek membutuhkan alias \`upload\`. Alias yang ditemukan:"
+              echo '```'
+              printf '%s\n' "$FOUND_ALIASES"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
@@ -250,10 +296,13 @@ jobs:
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
         run: |
           set -euo pipefail
+          # Cap JVM heap & workers to avoid OOM on 7GB private GitHub runners
           ./gradlew :app:assembleRelease \
             --no-configuration-cache \
             --no-daemon \
             --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 \
             -PCI_VERSION_CODE="$CI_VERSION_CODE" \
             -PCI_VERSION_NAME="$CI_VERSION_NAME"
 
@@ -324,14 +373,38 @@ jobs:
           PY
 
       - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag_name }}
-          name: MY RIMUT v${{ steps.meta.outputs.version_name }}
-          body: ${{ steps.meta.outputs.release_notes }}
-          files: ${{ steps.meta.outputs.apk_name }}
-          draft: false
-          prerelease: false
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -f /tmp/release_notes.txt ]; then
+            echo "Pembaruan MY RIMUT v${VERSION_NAME}" > /tmp/release_notes.txt
+          fi
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG_NAME..."
+            gh release upload "$TAG_NAME" "$APK_NAME" --clobber
+            gh release edit "$TAG_NAME" \
+              --title "MY RIMUT v${VERSION_NAME}" \
+              --notes-file /tmp/release_notes.txt
+          else
+            echo "Creating new release $TAG_NAME..."
+            gh release create "$TAG_NAME" "$APK_NAME" \
+              --target "$TARGET_SHA" \
+              --title "MY RIMUT v${VERSION_NAME}" \
+              --notes-file /tmp/release_notes.txt
+          fi
+
+          {
+            echo "### Rilis APK Berhasil"
+            echo "- Versi: **v${VERSION_NAME}** (\`${TAG_NAME}\`)"
+            echo "- File: \`${APK_NAME}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit updated docs/version.json to default branch
         shell: bash
@@ -342,6 +415,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          git remote set-head origin -a >/dev/null 2>&1 || true
           DEFAULT_BRANCH="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)"
           DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
 
@@ -353,12 +427,14 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): update version.json to v${VERSION_NAME}"
-            git pull --rebase origin "$DEFAULT_BRANCH" || true
+            if ! git pull --rebase --autostash origin "$DEFAULT_BRANCH"; then
+              git rebase --abort >/dev/null 2>&1 || true
+            fi
             git push origin "$DEFAULT_BRANCH" || echo "::warning::Gagal push docs/version.json ke branch ${DEFAULT_BRANCH} (cek izin branch protection)."
           else
             echo "docs/version.json sudah sama, tidak ada perubahan baru."
           fi
 
-      - name: Clean up temporary keystore
+      - name: Clean up temporary keystore & metadata
         if: always()
-        run: rm -f my-upload-key.jks /tmp/version.json
+        run: rm -f my-upload-key.jks /tmp/version.json /tmp/release_notes.txt
