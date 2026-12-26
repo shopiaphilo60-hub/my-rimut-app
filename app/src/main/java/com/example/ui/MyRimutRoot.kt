@@ -64,7 +64,6 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
         NavMenuItem(AppRoute.ALUMNI, Icons.Outlined.WorkspacePremium, "Jejaring & Komunitas"),
         NavMenuItem(AppRoute.JAMAAH, Icons.Outlined.Diversity3, "Jejaring & Komunitas"),
         NavMenuItem(AppRoute.JADWAL_SHOLAT, Icons.Outlined.Mosque, "Ibadah & Dakwah"),
-        NavMenuItem(AppRoute.AL_QURAN, Icons.Outlined.ImportContacts, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.QUOTES, Icons.Outlined.FormatQuote, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KAJIAN_ISLAMI, Icons.Outlined.AutoStories, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KEGIATAN, Icons.Outlined.Event, "Sistem & Laporan"),
@@ -78,7 +77,7 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
     if (role == UserRole.ALUMNI) {
         val allowed = setOf(
             AppRoute.DASHBOARD, AppRoute.ALUMNI, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-            AppRoute.JADWAL_SHOLAT, AppRoute.AL_QURAN, AppRoute.QUOTES,
+            AppRoute.JADWAL_SHOLAT, AppRoute.QUOTES,
             AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
         )
         return all.filter { it.route in allowed }
@@ -87,7 +86,7 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
     if (role == UserRole.JAMAAH) {
         val allowed = setOf(
             AppRoute.DASHBOARD, AppRoute.JAMAAH, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-            AppRoute.JADWAL_SHOLAT, AppRoute.AL_QURAN, AppRoute.QUOTES,
+            AppRoute.JADWAL_SHOLAT, AppRoute.QUOTES,
             AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
         )
         return all.filter { it.route in allowed }
@@ -163,7 +162,7 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                 AppRoute.DASHBOARD to Icons.Outlined.Dashboard,
                 AppRoute.KIRIMAN_UANG to Icons.Outlined.Payments,
                 AppRoute.KEUANGAN to Icons.Outlined.ReceiptLong,
-                AppRoute.AL_QURAN to Icons.Outlined.ImportContacts,
+                AppRoute.PENGUMUMAN to Icons.Outlined.Campaign,
                 AppRoute.JADWAL_SHOLAT to Icons.Outlined.Mosque
             )
             UserRole.USTAZ -> listOf(
@@ -171,20 +170,20 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                 AppRoute.PENILAIAN to Icons.Outlined.Grading,
                 AppRoute.ABSENSI to Icons.Outlined.FactCheck,
                 AppRoute.KITAB_KUNING to Icons.Outlined.MenuBook,
-                AppRoute.AL_QURAN to Icons.Outlined.ImportContacts
+                AppRoute.PENGUMUMAN to Icons.Outlined.Campaign
             )
             UserRole.ALUMNI -> listOf(
                 AppRoute.DASHBOARD to Icons.Outlined.Dashboard,
                 AppRoute.ALUMNI to Icons.Outlined.WorkspacePremium,
                 AppRoute.KIRIMAN_UANG to Icons.Outlined.Payments,
-                AppRoute.AL_QURAN to Icons.Outlined.ImportContacts,
+                AppRoute.PENGUMUMAN to Icons.Outlined.Campaign,
                 AppRoute.JADWAL_SHOLAT to Icons.Outlined.Mosque
             )
             UserRole.JAMAAH -> listOf(
                 AppRoute.DASHBOARD to Icons.Outlined.Dashboard,
                 AppRoute.JAMAAH to Icons.Outlined.Diversity3,
                 AppRoute.KIRIMAN_UANG to Icons.Outlined.Payments,
-                AppRoute.AL_QURAN to Icons.Outlined.ImportContacts,
+                AppRoute.PENGUMUMAN to Icons.Outlined.Campaign,
                 AppRoute.JADWAL_SHOLAT to Icons.Outlined.Mosque
             )
             else -> listOf(
@@ -192,7 +191,7 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                 AppRoute.KITAB_KUNING to Icons.Outlined.MenuBook,
                 AppRoute.JADWAL_SHOLAT to Icons.Outlined.Mosque,
                 AppRoute.KEUANGAN to Icons.Outlined.AccountBalanceWallet,
-                AppRoute.AL_QURAN to Icons.Outlined.ImportContacts
+                AppRoute.PENGUMUMAN to Icons.Outlined.Campaign
             )
         }
     }
@@ -340,7 +339,7 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                                         AppRoute.KIRIMAN_UANG -> "Kirim"
                                         AppRoute.ALUMNI -> "Alumni"
                                         AppRoute.JAMAAH -> "Jama'ah"
-                                        AppRoute.AL_QURAN -> "Al-Qur'an"
+                                        AppRoute.PENGUMUMAN -> "Info"
                                         else -> "Kajian"
                                     }
                                     NavigationBarItem(
@@ -378,7 +377,6 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                                 currentRoute = AppRoute.KIRIMAN_UANG
                             }
                             AppRoute.JADWAL_SHOLAT -> PrayerScheduleScreen(vm)
-                            AppRoute.AL_QURAN -> QuranScreen(onNotify = { vm.showMessage(it) })
                             AppRoute.QUOTES -> QuotesScreen(vm)
                             AppRoute.KAJIAN_ISLAMI -> KajianIslamiScreen(vm)
                             AppRoute.KEGIATAN -> KegiatanScreen(vm)

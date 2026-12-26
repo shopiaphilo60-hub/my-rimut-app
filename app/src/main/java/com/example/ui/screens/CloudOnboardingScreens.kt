@@ -86,8 +86,8 @@ fun CompleteRegistrationScreen(
     val googleDisplayName = remember(firebaseUser.uid) { firebaseUser.displayName?.trim().orEmpty() }
     val scope = rememberCoroutineScope()
     var selectedRole by remember { mutableStateOf(UserRole.WALI_SANTRI) }
-    // Never pre-fill account name with the Google display name
-    var fullName by remember { mutableStateOf("") }
+    // Account name may optionally match the Google display name or be customized
+    var fullName by remember(firebaseUser.uid) { mutableStateOf(googleDisplayName) }
     var phone by remember { mutableStateOf(firebaseUser.phoneNumber.orEmpty()) }
     var santriNis by remember { mutableStateOf("") }
     var nisPreviewResults by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -115,8 +115,6 @@ fun CompleteRegistrationScreen(
     var jamaahKota by remember { mutableStateOf("") }
 
     val needsApproval = selectedRole in setOf(UserRole.ADMIN, UserRole.PIMPINAN, UserRole.USTAZ)
-    val sameAsGoogleName = googleDisplayName.isNotBlank() &&
-        fullName.trim().equals(googleDisplayName, ignoreCase = true)
 
     Box(
         modifier = Modifier
@@ -143,7 +141,7 @@ fun CompleteRegistrationScreen(
                     )
                     if (googleDisplayName.isNotBlank()) {
                         Text(
-                            "Nama Google: $googleDisplayName (gunakan Nama Akun berbeda di bawah)",
+                            "Nama Google: $googleDisplayName (boleh dipakai atau diganti sesuai keinginan)",
                             style = MaterialTheme.typography.labelSmall,
                             color = Emerald800
                         )
@@ -205,20 +203,26 @@ fun CompleteRegistrationScreen(
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
-                        label = { Text("Nama Akun (Berbeda dari Nama Google)") },
-                        placeholder = { Text("Tulis nama panggilan/lengkap akun Anda") },
+                        label = { Text("Nama Akun (Opsional sama dengan Google)") },
+                        placeholder = { Text("Tulis nama lengkap atau panggilan Anda") },
                         leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                        isError = sameAsGoogleName,
                         supportingText = {
-                            if (sameAsGoogleName) {
-                                Text("Nama akun tidak boleh sama dengan nama akun Google ($googleDisplayName).")
-                            } else {
-                                Text("Dipisahkan dari nama profil Google Anda.")
-                            }
+                            Text("Boleh sama dengan nama profil Google Anda, atau gunakan nama lain.")
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("reg_fullname_input")
                     )
+                    if (googleDisplayName.isNotBlank() && !fullName.trim().equals(googleDisplayName, ignoreCase = true)) {
+                        TextButton(
+                            onClick = { fullName = googleDisplayName },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag("btn_use_google_name")
+                        ) {
+                            Icon(Icons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Gunakan Nama Google ($googleDisplayName)")
+                        }
+                    }
 
                     OutlinedTextField(
                         value = phone,
@@ -428,7 +432,7 @@ fun CompleteRegistrationScreen(
                     }
 
                     Button(
-                        enabled = !isSubmitting && fullName.trim().length >= 2 && !sameAsGoogleName,
+                        enabled = !isSubmitting && fullName.trim().length >= 2,
                         onClick = {
                             onSubmit(
                                 fullName,

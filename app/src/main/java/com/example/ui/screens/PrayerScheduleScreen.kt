@@ -34,6 +34,7 @@ import com.example.data.model.IndonesianCities
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.MainViewModel
+import com.example.receiver.AdzanPlaybackService
 import com.example.util.AdzanAudioHelper
 import com.example.util.AdzanToneOptions
 import com.example.util.Formatters
@@ -495,7 +496,12 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                     val normalizedSound = AdzanToneOptions.normalize(settings.soundMode)
                     ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Pengingat Sebelum Adzan", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("Pengingat Sebelum Adzan (Getar)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Pengingat sebelum sholat bergetar tanpa suara. Tepat waktu adzan, suara adzan penuh diputar otomatis dari audio bawaan APK.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(listOf(0 to "Tepat Waktu", 5 to "5 Menit", 10 to "10 Menit", 15 to "15 Menit")) { (m, label) ->
                                     FilterChip(
@@ -509,15 +515,16 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                             HorizontalDivider()
                             Text("Pilih Suara Adzan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
-                                "Pilih suara adzan (streaming langsung atau unduh untuk pemutaran alarm offline) atau unggah file audio sendiri (maks. 25 MB).",
+                                "Adzan Makkah, Madinah, dan Subuh langsung tersedia offline di dalam APK tanpa perlu mengunduh. Anda juga bisa memilih suara lain atau unggah audio sendiri (maks. 25 MB).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 AdzanToneOptions.builtInOptions.forEach { opt ->
                                     val selected = normalizedSound == opt.id
+                                    val isBundled = opt.rawResId != null
                                     val isDownloaded = remember(opt.id, cacheRevision) {
-                                        opt.streamUrl != null && AdzanAudioHelper.isDownloaded(context, opt.id)
+                                        !isBundled && opt.streamUrl != null && AdzanAudioHelper.isDownloaded(context, opt.id)
                                     }
                                     val isDownloadingThis = downloadingOptionId == opt.id
                                     Surface(
@@ -540,13 +547,14 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                                                 Text(opt.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                                 Text(opt.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 val badgeText = when {
+                                                    isBundled -> "Siap Offline (APK)"
                                                     opt.streamUrl == null -> "Bawaan"
                                                     isDownloaded -> "Offline Siap"
                                                     else -> "Streaming"
                                                 }
                                                 val (badgeBg, badgeFg) = when {
+                                                    isBundled || isDownloaded -> Emerald50 to Emerald800
                                                     opt.streamUrl == null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-                                                    isDownloaded -> Emerald50 to Emerald800
                                                     else -> StatusInfoBg to StatusInfo
                                                 }
                                                 Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
@@ -559,7 +567,7 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                                                     )
                                                 }
                                             }
-                                            if (opt.streamUrl != null) {
+                                            if (!isBundled && opt.streamUrl != null) {
                                                 if (isDownloadingThis) {
                                                     Box(
                                                         modifier = Modifier.size(48.dp),
@@ -652,12 +660,12 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                                                     isPreviewPlaying = false
                                                     vm.updatePrayerSettings(
                                                         settings.copy(
-                                                            soundMode = AdzanToneOptions.ADZAN_DEFAULT,
+                                                            soundMode = AdzanToneOptions.ADZAN_MAKKAH,
                                                             customAdzanUri = "",
                                                             customAdzanName = ""
                                                         )
                                                     )
-                                                    vm.showMessage("Audio kustom dihapus, kembali ke Adzan Standar.")
+                                                    vm.showMessage("Audio kustom dihapus, kembali ke Adzan Makkah (offline).")
                                                 },
                                                 modifier = Modifier.testTag("btn_delete_custom_adzan")
                                             ) {
@@ -718,6 +726,19 @@ fun PrayerScheduleScreen(vm: MainViewModel) {
                                     Spacer(Modifier.width(6.dp))
                                     Text(if (isPreviewPlaying) "Hentikan" else "Putar Uji", maxLines = 1)
                                 }
+                            }
+                            TextButton(
+                                onClick = {
+                                    AdzanAudioHelper.stopPreview()
+                                    AdzanPlaybackService.stopAdzan(context)
+                                    isPreviewPlaying = false
+                                    vm.showMessage("Pemutaran adzan dihentikan.")
+                                },
+                                modifier = Modifier.align(Alignment.End).testTag("btn_stop_adzan_service")
+                            ) {
+                                Icon(Icons.Outlined.StopCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Hentikan Alarm Adzan Aktif")
                             }
                         }
                     }

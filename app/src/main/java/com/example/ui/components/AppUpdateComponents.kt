@@ -231,7 +231,7 @@ fun AppShareAndUpdateCard(
     val shareUrl = release?.webPageUrl?.takeIf { AppUpdateHelper.isSafeHttpsUrl(it) }
         ?: release?.apkDownloadUrl?.takeIf { AppUpdateHelper.isSafeHttpsUrl(it) }
         ?: ""
-    val hasUpdate = AppUpdateHelper.isUpdateAvailable(release)
+    val hasUpdate = release?.isSharedToUsers == true && AppUpdateHelper.isUpdateAvailable(release)
     val qrBitmap = remember(shareUrl) {
         if (shareUrl.isNotBlank()) QrCodeGenerator.generate(shareUrl, sizePx = 420) else null
     }
@@ -406,6 +406,9 @@ fun SuperAdminReleaseManagerCard(
     var releaseNotes by remember(currentRelease?.releaseNotes) {
         mutableStateOf(currentRelease?.releaseNotes.orEmpty())
     }
+    var isSharedToUsers by remember(currentRelease?.isSharedToUsers) {
+        mutableStateOf(currentRelease?.isSharedToUsers ?: false)
+    }
 
     ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -421,11 +424,14 @@ fun SuperAdminReleaseManagerCard(
                 ) {
                     Icon(Icons.Outlined.RocketLaunch, contentDescription = null, tint = Gold700)
                     Column {
-                        Text("Panel Rilis APK (Super Admin)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Panel Rilis APK (Admin & Super Admin)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Sinkronisasi versi GitHub Pages & GitHub Releases ke semua HP",
+                            if (currentRelease?.isSharedToUsers == true)
+                                "Status: Dibagikan — semua akun mendapat pemberitahuan update"
+                            else
+                                "Status: Disembunyikan — belum ada pemberitahuan ke pengguna",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (currentRelease?.isSharedToUsers == true) Emerald800 else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -491,12 +497,38 @@ fun SuperAdminReleaseManagerCard(
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSharedToUsers) Emerald50 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Pembaruan selalu bersifat opsional", style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                "Bagikan Update ke Semua Akun",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSharedToUsers) Emerald900 else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                if (isSharedToUsers)
+                                    "Aktif: pemberitahuan & popup update langsung tampil ke semua akun."
+                                else
+                                    "Nonaktif: tidak ada popup/notifikasi update ke akun pengguna.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSharedToUsers) Emerald800 else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = isSharedToUsers,
+                            onCheckedChange = { isSharedToUsers = it },
+                            modifier = Modifier.testTag("switch_share_update_all")
+                        )
+                    }
                 }
                 Button(
                     onClick = {
@@ -524,7 +556,9 @@ fun SuperAdminReleaseManagerCard(
                                         versionJsonUrl = cleanJson,
                                         releaseNotes = releaseNotes.trim(),
                                         publishedDate = Formatters.todayIso(),
-                                        isForceUpdate = false
+                                        isForceUpdate = false,
+                                        isSharedToUsers = isSharedToUsers,
+                                        sharedAtLabel = if (isSharedToUsers) Formatters.nowTimestampLabel() else ""
                                     )
                                 )
                             }
@@ -532,9 +566,9 @@ fun SuperAdminReleaseManagerCard(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_save_release_config")
                 ) {
-                    Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(if (isSharedToUsers) Icons.Outlined.Campaign else Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Simpan & Sinkronkan Rilis")
+                    Text(if (isSharedToUsers) "Simpan & Bagikan ke Semua Akun" else "Simpan Sebagai Draf (Tanpa Notif)")
                 }
             }
         }

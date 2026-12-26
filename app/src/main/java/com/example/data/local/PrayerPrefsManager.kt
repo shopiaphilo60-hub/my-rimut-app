@@ -36,7 +36,7 @@ data class PersonalPrayerSettings(
     val alarmMaghrib: Boolean = true,
     val alarmIsya: Boolean = true,
     val reminderMinutes: Int = 10, // 0, 5, 10, 15
-    val soundMode: String = "ADZAN_DEFAULT", // ADZAN_DEFAULT / ADZAN_SUBUH / PENGINGAT_SINGKAT / SENYAP / CUSTOM_AUDIO
+    val soundMode: String = "ADZAN_MAKKAH", // ADZAN_MAKKAH / ADZAN_MADINAH / ADZAN_SUBUH / ADZAN_DEFAULT / PENGINGAT_SINGKAT / SENYAP / CUSTOM_AUDIO
     val customAdzanUri: String = "",
     val customAdzanName: String = "",
     val lastCloudPrayerSync: String = "Belum disinkronkan",
@@ -98,7 +98,7 @@ class PrayerPrefsManager(private val context: Context) {
                 alarmMaghrib = prefs[booleanPreferencesKey("${p}al_maghrib")] ?: true,
                 alarmIsya = prefs[booleanPreferencesKey("${p}al_isya")] ?: true,
                 reminderMinutes = prefs[intPreferencesKey("${p}rem_min")] ?: 10,
-                soundMode = prefs[stringPreferencesKey("${p}sound")] ?: "ADZAN_DEFAULT",
+                soundMode = prefs[stringPreferencesKey("${p}sound")] ?: "ADZAN_MAKKAH",
                 customAdzanUri = prefs[stringPreferencesKey("${p}custom_adzan_uri")] ?: "",
                 customAdzanName = prefs[stringPreferencesKey("${p}custom_adzan_name")] ?: "",
                 lastCloudPrayerSync = prefs[stringPreferencesKey("${p}cloud_sync_lbl")] ?: "Belum disinkronkan",
@@ -213,65 +213,6 @@ class PrayerPrefsManager(private val context: Context) {
         context.myRimutDataStore.edit { it[booleanPreferencesKey("dark_mode")] = enabled }
     }
 
-    // Al-Qur'an Reader Preferences (per device/session)
-    val quranPrefs: Flow<QuranReaderPrefs> = context.myRimutDataStore.data.map { prefs ->
-        QuranReaderPrefs(
-            lastSurahNomor = prefs[intPreferencesKey("quran_last_surah")] ?: 1,
-            lastSurahName = prefs[stringPreferencesKey("quran_last_surah_name")] ?: "Al-Fatihah",
-            lastAyatNomor = prefs[intPreferencesKey("quran_last_ayat")] ?: 1,
-            qariId = prefs[stringPreferencesKey("quran_qari_id")] ?: "05",
-            arabicFontSp = prefs[intPreferencesKey("quran_font_sp")] ?: 28,
-            showLatin = prefs[booleanPreferencesKey("quran_show_latin")] ?: true,
-            showTranslation = prefs[booleanPreferencesKey("quran_show_translation")] ?: true,
-            bookmarksRaw = prefs[stringPreferencesKey("quran_bookmarks")] ?: ""
-        )
-    }
-
-    suspend fun saveQuranLastRead(surahNomor: Int, surahName: String, ayatNomor: Int) {
-        context.myRimutDataStore.edit { prefs ->
-            prefs[intPreferencesKey("quran_last_surah")] = surahNomor
-            prefs[stringPreferencesKey("quran_last_surah_name")] = surahName
-            prefs[intPreferencesKey("quran_last_ayat")] = ayatNomor
-        }
-    }
-
-    suspend fun saveQuranDisplay(qariId: String, fontSp: Int, showLatin: Boolean, showTranslation: Boolean) {
-        context.myRimutDataStore.edit { prefs ->
-            prefs[stringPreferencesKey("quran_qari_id")] = qariId
-            prefs[intPreferencesKey("quran_font_sp")] = fontSp.coerceIn(20, 40)
-            prefs[booleanPreferencesKey("quran_show_latin")] = showLatin
-            prefs[booleanPreferencesKey("quran_show_translation")] = showTranslation
-        }
-    }
-
-    suspend fun saveQuranBookmarksRaw(raw: String) {
-        context.myRimutDataStore.edit { prefs ->
-            prefs[stringPreferencesKey("quran_bookmarks")] = raw
-        }
-    }
-
-    suspend fun saveQuranAllPrefs(
-        lastSurahNomor: Int,
-        lastSurahName: String,
-        lastAyatNomor: Int,
-        qariId: String,
-        fontSp: Int,
-        showLatin: Boolean,
-        showTranslation: Boolean,
-        bookmarksRaw: String
-    ) {
-        context.myRimutDataStore.edit { prefs ->
-            prefs[intPreferencesKey("quran_last_surah")] = lastSurahNomor.coerceIn(1, 114)
-            prefs[stringPreferencesKey("quran_last_surah_name")] = lastSurahName.ifBlank { "Al-Fatihah" }
-            prefs[intPreferencesKey("quran_last_ayat")] = lastAyatNomor.coerceIn(1, 286)
-            prefs[stringPreferencesKey("quran_qari_id")] = qariId.ifBlank { "05" }
-            prefs[intPreferencesKey("quran_font_sp")] = fontSp.coerceIn(20, 40)
-            prefs[booleanPreferencesKey("quran_show_latin")] = showLatin
-            prefs[booleanPreferencesKey("quran_show_translation")] = showTranslation
-            prefs[stringPreferencesKey("quran_bookmarks")] = bookmarksRaw
-        }
-    }
-
     fun observeNotifSeenKeys(uid: String): Flow<Set<String>> = context.myRimutDataStore.data.map { prefs ->
         val raw = prefs[stringPreferencesKey("notif_seen_${uid.take(24)}")] ?: ""
         if (raw.isBlank()) emptySet() else raw.split("|").filter { it.isNotBlank() }.toSet()
@@ -295,20 +236,4 @@ class PrayerPrefsManager(private val context: Context) {
                 com.example.data.model.InAppNotificationItem.encodeList(items)
         }
     }
-}
-
-data class QuranReaderPrefs(
-    val lastSurahNomor: Int = 1,
-    val lastSurahName: String = "Al-Fatihah",
-    val lastAyatNomor: Int = 1,
-    val qariId: String = "05",
-    val arabicFontSp: Int = 28,
-    val showLatin: Boolean = true,
-    val showTranslation: Boolean = true,
-    val bookmarksRaw: String = ""
-) {
-    fun bookmarkList(): List<com.example.data.quran.QuranBookmarkItem> =
-        bookmarksRaw.split("|").mapNotNull {
-            if (it.isBlank()) null else com.example.data.quran.QuranBookmarkItem.decode(it)
-        }
 }

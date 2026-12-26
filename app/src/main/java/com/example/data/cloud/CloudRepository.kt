@@ -338,6 +338,8 @@ class CloudRepository(
                 "releaseNotes" to config.releaseNotes.trim().take(2000),
                 "publishedDate" to config.publishedDate.trim().take(30),
                 "isForceUpdate" to config.isForceUpdate,
+                "isSharedToUsers" to config.isSharedToUsers,
+                "sharedAtLabel" to config.sharedAtLabel.trim().take(40),
                 "updatedBy" to updatedBy.trim().take(120),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -465,11 +467,6 @@ class CloudRepository(
             val cleanName = fullName.trim()
             val googleName = user.displayName?.trim().orEmpty()
             require(cleanName.length >= 2) { "Nama akun minimal 2 karakter." }
-            if (googleName.isNotBlank()) {
-                require(!cleanName.equals(googleName, ignoreCase = true)) {
-                    "Nama akun tidak boleh sama dengan nama akun Google ($googleName)."
-                }
-            }
             val cleanRole = when {
                 isBootstrapSuperAdmin(user) && role == UserRole.SUPER_ADMIN -> UserRole.SUPER_ADMIN
                 role == UserRole.SUPER_ADMIN -> UserRole.WALI_SANTRI
@@ -987,6 +984,27 @@ class CloudRepository(
                     "phoneNormalized" to normalizePhone(phone),
                     "linkedSantriNis" to linkedNis.take(300),
                     "linkedSantriNames" to linkedNames.take(500),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateOwnDisplayName(newFullName: String): Result<Unit> {
+        val uid = requireUserId()
+        val clean = newFullName.trim().take(100)
+        require(clean.length >= 2) { "Nama akun minimal 2 karakter." }
+        val path = "users/$uid"
+        return try {
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "fullName" to clean,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

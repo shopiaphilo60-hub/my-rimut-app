@@ -81,7 +81,9 @@ object AppUpdateHelper {
             remote.latestVersionCode > cloud.latestVersionCode -> remote.copy(
                 webPageUrl = remote.webPageUrl.ifBlank { cloud.webPageUrl },
                 versionJsonUrl = remote.versionJsonUrl.ifBlank { cloud.versionJsonUrl },
-                apkDownloadUrl = remote.apkDownloadUrl.ifBlank { cloud.apkDownloadUrl }
+                apkDownloadUrl = remote.apkDownloadUrl.ifBlank { cloud.apkDownloadUrl },
+                isSharedToUsers = cloud.isSharedToUsers,
+                sharedAtLabel = cloud.sharedAtLabel
             )
             cloud.latestVersionCode > remote.latestVersionCode -> cloud.copy(
                 webPageUrl = cloud.webPageUrl.ifBlank { remote.webPageUrl },

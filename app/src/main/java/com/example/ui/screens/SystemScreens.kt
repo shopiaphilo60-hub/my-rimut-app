@@ -1079,6 +1079,48 @@ fun PengaturanScreen(vm: MainViewModel, onSignOut: () -> Unit = { vm.logout() })
             }
         }
 
+        item(key = "account_name_card") {
+            var nameInput by remember(user?.fullName, cloudProfile?.fullName) {
+                mutableStateOf(cloudProfile?.fullName?.ifBlank { user?.fullName.orEmpty() } ?: user?.fullName.orEmpty())
+            }
+            val googleName = cloudProfile?.googleName.orEmpty()
+            ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Nama Akun (Profil)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Nama akun boleh sama dengan nama Google${if (googleName.isNotBlank()) " ($googleName)" else ""} atau diubah sesuai keinginan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = { Text("Nama Tampilan Akun") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("input_settings_fullname")
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (googleName.isNotBlank() && !nameInput.trim().equals(googleName, ignoreCase = true)) {
+                            OutlinedButton(
+                                onClick = { nameInput = googleName },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                Text("Pakai Nama Google", maxLines = 1)
+                            }
+                        }
+                        Button(
+                            enabled = nameInput.trim().length >= 2 &&
+                                nameInput.trim() != (cloudProfile?.fullName ?: user?.fullName.orEmpty()).trim(),
+                            onClick = { vm.updateOwnDisplayName(nameInput.trim()) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_save_account_name")
+                        ) {
+                            Text("Simpan Nama", maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
         if (role == UserRole.WALI_SANTRI) {
             item(key = "wali_sync_card") {
                 ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1195,7 +1237,7 @@ fun PengaturanScreen(vm: MainViewModel, onSignOut: () -> Unit = { vm.logout() })
             )
         }
 
-        if (RoleAccess.canPromoteAdmin(role)) {
+        if (RoleAccess.canManageUsers(role)) {
             item(key = "super_admin_release_card") {
                 SuperAdminReleaseManagerCard(
                     currentRelease = appReleaseConfig,

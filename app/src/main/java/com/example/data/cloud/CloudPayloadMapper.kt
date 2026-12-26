@@ -150,7 +150,11 @@ object CloudPayloadMapper {
         sanitizeFirestoreId("qt_${q.tanggal}_${q.judul.take(36)}")
 
     fun toRecord(q: DailyQuote, ownerUid: String, updatedBy: String): CloudOperationalRecord {
-        val remoteImage = q.imageUri.takeIf { it.startsWith("http://") || it.startsWith("https://") }.orEmpty()
+        val syncedImage = q.imageUri.takeIf {
+            it.startsWith("http://") ||
+                it.startsWith("https://") ||
+                it.startsWith("data:image/")
+        }.orEmpty()
         val json = JSONObject().apply {
             put("judul", q.judul)
             put("kutipan", q.kutipan)
@@ -158,7 +162,8 @@ object CloudPayloadMapper {
             put("referensi", q.referensi)
             put("penjelasan", q.penjelasan)
             put("tanggal", q.tanggal)
-            put("imageUri", remoteImage)
+            put("imageUri", syncedImage)
+            put("templateId", q.templateId.ifBlank { "EMERALD" })
         }.toString()
         return CloudOperationalRecord(
             docKey = quoteKey(q),
@@ -186,7 +191,59 @@ object CloudPayloadMapper {
             referensi = json.optString("referensi"),
             penjelasan = json.optString("penjelasan"),
             tanggal = json.optString("tanggal").ifBlank { rec.dateIso },
-            imageUri = json.optString("imageUri")
+            imageUri = json.optString("imageUri"),
+            templateId = json.optString("templateId").ifBlank { "EMERALD" }
+        )
+    }
+
+    fun articleKey(a: com.example.data.model.IslamicArticle): String =
+        sanitizeFirestoreId("art_${a.tanggalPublikasi}_${a.judul.take(40)}")
+
+    fun toRecord(
+        a: com.example.data.model.IslamicArticle,
+        ownerUid: String,
+        updatedBy: String
+    ): CloudOperationalRecord {
+        val json = JSONObject().apply {
+            put("judul", a.judul)
+            put("kategori", a.kategori)
+            put("isi", a.isi)
+            put("penulis", a.penulis)
+            put("referensi", a.referensi)
+            put("tanggalPublikasi", a.tanggalPublikasi)
+            put("estimasiMenit", a.estimasiMenit)
+            put("isWeekly", a.isWeekly)
+            put("status", a.status)
+        }.toString()
+        return CloudOperationalRecord(
+            docKey = articleKey(a),
+            collectionType = CloudCollections.ARTICLES,
+            ownerUid = ownerUid,
+            title = a.judul.take(150),
+            status = a.status.ifBlank { "Diterbitkan" },
+            category = a.kategori.ifBlank { "Akhlak" },
+            dateIso = a.tanggalPublikasi,
+            targetAudience = "Semua Pengguna",
+            payloadJson = json,
+            updatedBy = updatedBy
+        )
+    }
+
+    fun toArticle(rec: CloudOperationalRecord): com.example.data.model.IslamicArticle? {
+        val json = safeJson(rec.payloadJson)
+        val judul = json.optString("judul").ifBlank { rec.title }.trim()
+        val isi = json.optString("isi").trim()
+        if (judul.isBlank() || isi.isBlank()) return null
+        return com.example.data.model.IslamicArticle(
+            judul = judul,
+            kategori = json.optString("kategori").ifBlank { rec.category.ifBlank { "Akhlak" } },
+            isi = isi,
+            penulis = json.optString("penulis").ifBlank { rec.updatedBy.ifBlank { "Pengurus" } },
+            referensi = json.optString("referensi"),
+            tanggalPublikasi = json.optString("tanggalPublikasi").ifBlank { rec.dateIso },
+            estimasiMenit = json.optInt("estimasiMenit", 3).coerceAtLeast(1),
+            isWeekly = json.optBoolean("isWeekly", false),
+            status = json.optString("status").ifBlank { rec.status.ifBlank { "Diterbitkan" } }
         )
     }
 

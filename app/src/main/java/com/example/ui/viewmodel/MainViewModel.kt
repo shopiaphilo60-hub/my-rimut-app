@@ -87,6 +87,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updateStatusNote: StateFlow<String> = _updateStatusNote.asStateFlow()
 
     private var dismissedUpdateVersionCode: Int = 0
+    private var lastNotifiedUpdateVersionCode: Int = 0
     private var lastRemoteCheckedUrl: String = ""
 
     private val _isSyncingCloud = MutableStateFlow(false)
@@ -368,10 +369,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         if (cloudRel != null) {
                             val merged = AppUpdateHelper.mergeLatestRelease(cloudRel, _appReleaseConfig.value)
                             _appReleaseConfig.value = merged
-                            if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
+                            if (merged != null && merged.isSharedToUsers && AppUpdateHelper.isUpdateAvailable(merged)) {
                                 if (merged.latestVersionCode > dismissedUpdateVersionCode) {
                                     _updateDialogRelease.value = merged
                                 }
+                                if (merged.latestVersionCode > lastNotifiedUpdateVersionCode) {
+                                    lastNotifiedUpdateVersionCode = merged.latestVersionCode
+                                    notifySharedAppUpdate(uid, merged)
+                                }
+                            } else {
+                                _updateDialogRelease.value = null
                             }
                             val jsonUrl = merged?.versionJsonUrl?.trim().orEmpty().ifBlank {
                                 val web = merged?.webPageUrl?.trim().orEmpty()
@@ -539,6 +546,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             titleFn = { "Quote Islami Baru: ${it.title}" },
                             bodyFn = {
                                 CloudPayloadMapper.toQuote(it)?.kutipan?.take(120) ?: "Hikmah harian terbaru dari MY RIMUT."
+                            }
+                        )
+                    }
+            }
+
+            // 3b. Artikel Mini Islami (all approved users)
+            launch {
+                cloudRepo.observeOperationalCollection(uid, CloudCollections.ARTICLES)
+                    .catch { error ->
+                        val fsErr = generateSequence(error) { it.cause }.filterIsInstance<FirebaseFirestoreException>().firstOrNull()
+                        if (fsErr == null && error is CancellationException) throw error
+                    }
+                    .collect { records ->
+                        hydrator.syncArticles(records)
+                        handleOperationalNotifications(
+                            uid = uid,
+                            collectionKey = CloudCollections.ARTICLES,
+                            categoryLabel = "Kajian",
+                            routeName = AppRoute.KAJIAN_ISLAMI.name,
+                            channelId = NotificationHelper.CHANNEL_ANNOUNCEMENT,
+                            records = records,
+                            keyFn = { "art_${it.docKey}" },
+                            titleFn = { "Artikel Mini Baru: ${it.title}" },
+                            bodyFn = {
+                                CloudPayloadMapper.toArticle(it)?.isi?.take(120) ?: "Artikel Islami terbaru dari MY RIMUT."
                             }
                         )
                     }
@@ -1009,6 +1041,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _updateDialogRelease.value = null
         _updateStatusNote.value = ""
         dismissedUpdateVersionCode = 0
+        lastNotifiedUpdateVersionCode = 0
         lastRemoteCheckedUrl = ""
         _workspaceConfig.value = CloudWorkspaceConfig()
         _dispatchLogs.value = emptyList()
@@ -1800,7 +1833,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Dakwah
-    fun addQuote(judul: String, kutipan: String, sumber: String, ref: String, penjelasan: String, imageUri: String = "") = runAction { actor ->
+    fun addQuote(
+        judul: String,
+        kutipan: String,
+        sumber: String,
+        ref: String,
+        penjelasan: String,
+        imageUri: String = "",
+        templateId: String = "EMERALD"
+    ) = runAction { actor ->
         val entity = DailyQuote(
             judul = judul,
             kutipan = kutipan,
@@ -1808,7 +1849,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             referensi = ref,
             penjelasan = penjelasan,
             tanggal = Formatters.todayIso(),
-            imageUri = imageUri
+            imageUri = imageUri,
+            templateId = templateId
         )
         repo.addQuote(actor, entity).onSuccess {
             val cp = _cloudProfile.value
@@ -1822,12 +1864,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }.map { "Quote Islami diterbitkan & dikirim ke seluruh akun." }
     }
+
+    fun updateQuote(
+        existing: DailyQuote,
+        judul: String,
+        kutipan: String,
+        sumber: String,
+        ref: String,
+        penjelasan: String,
+        imageUri: String = "",
+        templateId: String = "EMERALD"
+    ) = runAction { actor ->
+        val updated = existing.copy(
+            judul = judul,
+            kutipan = kutipan,
+            sumber = sumber,
+            referensi = ref,
+            penjelasan = penjelasan,
+            imageUri = imageUri,
+            templateId = templateId
+        )
+        repo.updateQuote(actor, updated).onSuccess {
+            val cp = _cloudProfile.value
+            if (cp != null) {
+                viewModelScope.launch {
+                    val oldKey = CloudPayloadMapper.quoteKey(existing)
+                    val newKey = CloudPayloadMapper.quoteKey(updated)
+                    if (oldKey != newKey) {
+                        cloudRepo.deleteOperationalRecord(CloudCollections.QUOTES, oldKey)
+                    }
+                    cloudRepo.upsertOperationalRecord(
+                        CloudCollections.QUOTES,
+                        CloudPayloadMapper.toRecord(updated, cp.uid, actor.fullName)
+                    )
+                }
+            }
+        }.map { "Quote Islami berhasil diperbarui & disinkronkan." }
+    }
     fun toggleQuoteFav(q: DailyQuote) = viewModelScope.launch { repo.toggleQuoteFav(q) }
 
     fun addArticle(judul: String, kategori: String, isi: String, referensi: String, isWeekly: Boolean) = runAction { actor ->
         val est = (isi.split(Regex("\\s+")).size / 180).coerceAtLeast(2)
-        repo.addArticle(actor, IslamicArticle(judul = judul, kategori = kategori, isi = isi, penulis = actor.fullName, referensi = referensi, tanggalPublikasi = Formatters.todayIso(), estimasiMenit = est, isWeekly = isWeekly))
-            .map { "Artikel Islami diterbitkan." }
+        val entity = IslamicArticle(
+            judul = judul,
+            kategori = kategori,
+            isi = isi,
+            penulis = actor.fullName,
+            referensi = referensi,
+            tanggalPublikasi = Formatters.todayIso(),
+            estimasiMenit = est,
+            isWeekly = isWeekly
+        )
+        repo.addArticle(actor, entity).onSuccess {
+            val cp = _cloudProfile.value
+            if (cp != null) {
+                viewModelScope.launch {
+                    cloudRepo.upsertOperationalRecord(
+                        CloudCollections.ARTICLES,
+                        CloudPayloadMapper.toRecord(entity, cp.uid, actor.fullName)
+                    )
+                }
+            }
+        }.map { "Artikel mini diterbitkan & dibagikan ke seluruh akun." }
     }
     fun toggleArticleFav(a: IslamicArticle) = viewModelScope.launch { repo.toggleArticleFav(a) }
 
@@ -2663,7 +2761,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteArticle(item: IslamicArticle) = runAction { actor ->
-        repo.deleteArticle(actor, item).map { "Artikel \"${item.judul}\" dihapus." }
+        repo.deleteArticle(actor, item).onSuccess {
+            viewModelScope.launch {
+                cloudRepo.deleteOperationalRecord(CloudCollections.ARTICLES, CloudPayloadMapper.articleKey(item))
+            }
+        }.map { "Artikel \"${item.judul}\" dihapus." }
     }
 
     fun deleteMedia(item: IslamicMedia) = runAction { actor ->
@@ -3280,18 +3382,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _dispatchLogs.value = (listOf(item) + _dispatchLogs.value).take(25)
     }
 
+    private fun notifySharedAppUpdate(uid: String, release: AppReleaseConfig) {
+        val id = "app_upd_${release.latestVersionCode}"
+        if (seenNotifKeys.contains(id)) return
+        seenNotifKeys.add(id)
+        val title = "Pembaruan MY RIMUT v${release.latestVersionName} Tersedia"
+        val body = release.releaseNotes.ifBlank { "Versi terbaru aplikasi siap diunduh dari menu Pengaturan." }
+        val item = InAppNotificationItem(
+            id = id,
+            category = "Pengumuman",
+            title = title,
+            body = body.take(160),
+            targetAudience = "Semua Pengguna",
+            routeName = AppRoute.PENGATURAN.name,
+            dateLabel = Formatters.nowTimestampLabel(),
+            timestampMs = System.currentTimeMillis(),
+            isRead = false
+        )
+        val merged = (listOf(item) + _inAppNotifications.value.filter { it.id != id }).take(80)
+        _inAppNotifications.value = merged
+        viewModelScope.launch {
+            prefs.saveInAppNotifications(uid, merged)
+            prefs.saveNotifSeenKeys(uid, seenNotifKeys)
+        }
+        NotificationHelper.postNotification(
+            context = app,
+            channelId = NotificationHelper.CHANNEL_ANNOUNCEMENT,
+            notificationId = id.hashCode(),
+            title = title,
+            body = body
+        )
+    }
+
     fun checkForAppUpdate(manual: Boolean = true) {
         val current = _appReleaseConfig.value
+        val isStaff = RoleAccess.canManageUsers(currentRole.value)
         val jsonUrl = current?.versionJsonUrl?.trim().orEmpty().ifBlank {
             val web = current?.webPageUrl?.trim().orEmpty()
             if (AppUpdateHelper.isSafeHttpsUrl(web)) web.trimEnd('/') + "/version.json" else ""
         }
         if (!AppUpdateHelper.isSafeHttpsUrl(jsonUrl)) {
-            if (current != null && AppUpdateHelper.isUpdateAvailable(current)) {
+            if (current != null && current.isSharedToUsers && AppUpdateHelper.isUpdateAvailable(current)) {
                 _updateDialogRelease.value = current
                 _updateStatusNote.value = "Pembaruan v${current.latestVersionName} tersedia dari server pesantren."
             } else if (manual) {
-                val msg = "URL rilis GitHub Pages belum diatur oleh Super Admin."
+                val msg = if (isStaff) {
+                    "URL rilis GitHub Pages belum diatur. Silakan lengkapi di Panel Rilis APK."
+                } else {
+                    "Tidak ada pembaruan yang dibagikan saat ini."
+                }
                 _updateStatusNote.value = msg
                 showMessage(msg)
             }
@@ -3302,25 +3441,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             AppUpdateHelper.fetchRemoteVersionJson(jsonUrl)
                 .onSuccess { remote ->
-            val merged = AppUpdateHelper.mergeLatestRelease(
-                _appReleaseConfig.value,
-                remote
-            )
-            _appReleaseConfig.value = merged
-        
-            if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
-                _updateStatusNote.value =
-                    "Tersedia versi terbaru v${merged.latestVersionName}!"
-        
-                if (manual || merged.latestVersionCode > dismissedUpdateVersionCode) {
-                    _updateDialogRelease.value = merged
+                    val merged = AppUpdateHelper.mergeLatestRelease(
+                        _appReleaseConfig.value,
+                        remote
+                    )
+                    _appReleaseConfig.value = merged
+
+                    if (merged != null && AppUpdateHelper.isUpdateAvailable(merged)) {
+                        if (merged.isSharedToUsers) {
+                            _updateStatusNote.value = "Tersedia versi terbaru v${merged.latestVersionName}!"
+                            if (manual || merged.latestVersionCode > dismissedUpdateVersionCode) {
+                                _updateDialogRelease.value = merged
+                            }
+                        } else {
+                            _updateDialogRelease.value = null
+                            val msg = if (isStaff) {
+                                "Versi web v${merged.latestVersionName} ditemukan (belum dibagikan ke pengguna). Aktifkan saklar di Panel Rilis untuk membagikan."
+                            } else {
+                                "Tidak ada pembaruan yang dibagikan saat ini."
+                            }
+                            _updateStatusNote.value = msg
+                            if (manual) showMessage(msg)
+                        }
+                    } else {
+                        val msg = "Aplikasi sudah versi terbaru (v${com.example.BuildConfig.VERSION_NAME})."
+                        _updateStatusNote.value = msg
+                        if (manual) showMessage(msg)
+                    }
                 }
-            } else {
-                val msg = "Aplikasi sudah versi terbaru (v${com.example.BuildConfig.VERSION_NAME})."
-                _updateStatusNote.value = msg
-                if (manual) showMessage(msg)
-            }
-        }
                 .onFailure { err ->
                     val note = err.message ?: "Gagal memeriksa pembaruan dari web."
                     _updateStatusNote.value = note
@@ -3332,42 +3480,79 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openUpdateDialog() {
         val rel = _appReleaseConfig.value ?: return
-        if (AppUpdateHelper.isUpdateAvailable(rel)) {
+        val isStaff = RoleAccess.canManageUsers(currentRole.value)
+        if ((rel.isSharedToUsers || isStaff) && AppUpdateHelper.isUpdateAvailable(rel)) {
             _updateDialogRelease.value = rel
         } else {
-            showMessage("Aplikasi sudah menggunakan versi terbaru.")
+            showMessage("Tidak ada pembaruan yang dibagikan saat ini.")
         }
     }
 
     fun dismissUpdateDialog() {
-    val current = _updateDialogRelease.value
-    if (current != null) {
-        dismissedUpdateVersionCode = maxOf(
-            dismissedUpdateVersionCode,
-            current.latestVersionCode
-        )
+        val current = _updateDialogRelease.value
+        if (current != null) {
+            dismissedUpdateVersionCode = maxOf(
+                dismissedUpdateVersionCode,
+                current.latestVersionCode
+            )
+        }
+        _updateDialogRelease.value = null
     }
-    _updateDialogRelease.value = null
-}
 
     fun saveAppReleaseConfig(config: AppReleaseConfig) {
-        if (!RoleAccess.canPromoteAdmin(currentRole.value)) {
-            showMessage("Hanya Super Admin yang dapat mengubah konfigurasi rilis APK.")
+        if (!RoleAccess.canManageUsers(currentRole.value)) {
+            showMessage("Hanya Admin Terpadu & Super Admin yang dapat mengelola rilis APK.")
             return
         }
         viewModelScope.launch {
-            val actorName = _currentUser.value?.fullName?.ifBlank { "Super Admin" } ?: "Super Admin"
-            cloudRepo.saveAppReleaseConfig(config, actorName)
+            val actorName = _currentUser.value?.fullName?.ifBlank { "Admin" } ?: "Admin"
+            val finalConfig = config.copy(
+                isForceUpdate = false,
+                sharedAtLabel = if (config.isSharedToUsers) Formatters.nowTimestampLabel() else "",
+                updatedBy = actorName
+            )
+            cloudRepo.saveAppReleaseConfig(finalConfig, actorName)
                 .onSuccess {
-                    _appReleaseConfig.value = config.copy(updatedBy = actorName)
+                    _appReleaseConfig.value = finalConfig
                     lastRemoteCheckedUrl = ""
-                    showMessage("Pengaturan rilis APK berhasil disimpan & disinkronkan.")
-                    if (AppUpdateHelper.isSafeHttpsUrl(config.versionJsonUrl)) {
+                    if (finalConfig.isSharedToUsers) {
+                        dismissedUpdateVersionCode = 0
+                        lastNotifiedUpdateVersionCode = 0
+                        showMessage("Update APK disimpan & langsung dibagikan ke seluruh akun.")
+                    } else {
+                        _updateDialogRelease.value = null
+                        showMessage("Pengaturan rilis disimpan sebagai draf (tanpa notifikasi ke pengguna).")
+                    }
+                    if (AppUpdateHelper.isSafeHttpsUrl(finalConfig.versionJsonUrl)) {
                         checkForAppUpdate(manual = false)
                     }
                 }
                 .onFailure { err ->
                     showMessage("Gagal menyimpan rilis APK: ${err.message}")
+                }
+        }
+    }
+
+    fun updateOwnDisplayName(newFullName: String) {
+        val clean = newFullName.trim()
+        if (clean.length < 3) {
+            showMessage("Nama akun minimal 3 karakter.")
+            return
+        }
+        val actor = _currentUser.value ?: run {
+            showMessage("Silakan masuk terlebih dahulu.")
+            return
+        }
+        viewModelScope.launch {
+            cloudRepo.updateOwnDisplayName(clean)
+                .onSuccess {
+                    repo.updateUserFullName(actor, clean)
+                    _currentUser.value = actor.copy(fullName = clean)
+                    _cloudProfile.value = _cloudProfile.value?.copy(fullName = clean)
+                    showMessage("Nama akun berhasil diperbarui menjadi \"$clean\".")
+                }
+                .onFailure { err ->
+                    showMessage("Gagal memperbarui nama akun: ${err.message}")
                 }
         }
     }

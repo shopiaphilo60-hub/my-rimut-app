@@ -50,7 +50,7 @@ private val seedMutex = Mutex()
         RekeningPesantren::class,
         MutasiRekening::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class MyRimutDatabase : RoomDatabase() {
@@ -247,6 +247,12 @@ abstract class MyRimutDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE daily_quotes ADD COLUMN templateId TEXT NOT NULL DEFAULT 'EMERALD'")
+            }
+        }
+
         const val ONLINE_CLOUD_ONLY = true
 
         fun getInstance(context: Context): MyRimutDatabase {
@@ -256,7 +262,7 @@ abstract class MyRimutDatabase : RoomDatabase() {
                     MyRimutDatabase::class.java,
                     "my_rimut_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     .addCallback(SeedCallback(context.applicationContext))
                     .fallbackToDestructiveMigration(true)
                     .build()

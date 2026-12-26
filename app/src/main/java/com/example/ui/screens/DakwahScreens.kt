@@ -45,6 +45,7 @@ import com.example.ui.viewmodel.MainViewModel
 import com.example.util.ExportHelper
 import com.example.util.Formatters
 import com.example.util.ProofStorageHelper
+import kotlinx.coroutines.launch
 
 @Composable
 fun QuotesScreen(vm: MainViewModel) {
@@ -53,7 +54,8 @@ fun QuotesScreen(vm: MainViewModel) {
     val quotes by vm.quotes.collectAsStateWithLifecycle()
     val canManage = RoleAccess.canManageQuotes(role)
     var showOnlyFav by remember { mutableStateOf(false) }
-    var showAdd by remember { mutableStateOf(false) }
+    var composerTarget by remember { mutableStateOf<DailyQuote?>(null) }
+    var showComposer by remember { mutableStateOf(false) }
     var imagePreview by remember { mutableStateOf<DailyQuote?>(null) }
     var deleteQuoteTarget by remember { mutableStateOf<DailyQuote?>(null) }
     val canDelete = RoleAccess.canDeleteData(role)
@@ -69,7 +71,7 @@ fun QuotesScreen(vm: MainViewModel) {
                 item {
                     Surface(shape = RoundedCornerShape(12.dp), color = Emerald50, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "Khusus Super Admin (Pengembang) & Admin Terpadu: Anda dapat mengunggah quote Islami beserta gambar.",
+                            "Pilih template latar siap pakai atau unggah gambar opsional. Semua quote & gambar terkompresi langsung tersinkron ke seluruh akun.",
                             style = MaterialTheme.typography.labelSmall,
                             color = Emerald900,
                             modifier = Modifier.padding(12.dp)
@@ -89,51 +91,25 @@ fun QuotesScreen(vm: MainViewModel) {
                 items(displayed, key = { "qt_${it.id}" }) { q ->
                     ElevatedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                         Column {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 160.dp)
-                                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                                    .clickable(enabled = q.imageUri.isNotBlank()) { imagePreview = q }
-                            ) {
-                                if (q.imageUri.isNotBlank()) {
-                                    AsyncImage(
-                                        model = q.imageUri,
-                                        contentDescription = q.judul,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.matchParentSize()
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .matchParentSize()
-                                            .background(Emerald950.copy(alpha = 0.62f))
-                                    )
-                                } else {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.img_quotes_bg),
-                                        contentDescription = q.judul,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.matchParentSize()
-                                    )
-                                }
-                                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(q.judul.uppercase(), style = MaterialTheme.typography.labelSmall, color = Gold200)
-                                        if (q.imageUri.isNotBlank()) {
-                                            Icon(Icons.Outlined.ZoomIn, contentDescription = "Perbesar gambar quote", tint = Gold200, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                    Text("“${q.kutipan}”", style = MaterialTheme.typography.titleMedium, color = PureWhite, fontWeight = FontWeight.SemiBold)
-                                    Text("— ${q.sumber} (${q.referensi})", style = MaterialTheme.typography.labelSmall, color = Emerald100)
-                                }
-                            }
+                            QuotePosterCard(
+                                judul = q.judul,
+                                kutipan = q.kutipan,
+                                sumber = q.sumber,
+                                referensi = q.referensi,
+                                imageUri = q.imageUri,
+                                templateId = q.templateId,
+                                showZoomHint = true,
+                                onClickImage = { imagePreview = q }
+                            )
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(q.penjelasan, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                if (q.penjelasan.isNotBlank()) {
+                                    Text(q.penjelasan, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(Formatters.formatShortDateId(q.tanggal), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     Row {
                                         IconButton(onClick = { vm.toggleQuoteFav(q) }) {
@@ -144,10 +120,34 @@ fun QuotesScreen(vm: MainViewModel) {
                                             )
                                         }
                                         IconButton(onClick = {
+                                            val text = buildString {
+                                                append("“${q.kutipan}”\n— ${q.sumber}")
+                                                if (q.referensi.isNotBlank()) append(" (${q.referensi})")
+                                                if (q.penjelasan.isNotBlank()) append("\n\n${q.penjelasan}")
+                                                append("\n\n(MY RIMUT - Pondok Pesantren Riyadlul Muttaqien)")
+                                            }
+                                            val cb = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                            cb?.setPrimaryClip(android.content.ClipData.newPlainText("Quote MY RIMUT", text))
+                                            vm.showMessage("Teks quote disalin.")
+                                        }) {
+                                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Salin quote", tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                        IconButton(onClick = {
                                             val text = "“${q.kutipan}”\n— ${q.sumber} (${q.referensi})\n\n${q.penjelasan}\n\n(MY RIMUT - Pondok Pesantren Riyadlul Muttaqien)"
                                             ExportHelper.shareTextWhatsAppOrChooser(context, text, q.judul)
                                         }) {
                                             Icon(Icons.Outlined.Share, contentDescription = "Bagikan WhatsApp", tint = Emerald700)
+                                        }
+                                        if (canManage) {
+                                            IconButton(
+                                                onClick = {
+                                                    composerTarget = q
+                                                    showComposer = true
+                                                },
+                                                modifier = Modifier.testTag("edit_quote_${q.id}")
+                                            ) {
+                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit quote ${q.judul}", tint = Gold700)
+                                            }
                                         }
                                         if (canDelete) {
                                             IconButton(
@@ -167,87 +167,172 @@ fun QuotesScreen(vm: MainViewModel) {
         }
         if (canManage) {
             ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
+                onClick = {
+                    composerTarget = null
+                    showComposer = true
+                },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Upload Quote") },
+                text = { Text("Buat Quote") },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("fab_upload_quote")
             )
         }
     }
 
-    if (showAdd) {
-        var judul by remember { mutableStateOf("") }
-        var kutipan by remember { mutableStateOf("") }
-        var sumber by remember { mutableStateOf("") }
-        var ref by remember { mutableStateOf("") }
-        var jelaskan by remember { mutableStateOf("") }
-        var imageUri by remember { mutableStateOf("") }
+    if (showComposer) {
+        val editing = composerTarget
+        var judul by remember(editing) { mutableStateOf(editing?.judul.orEmpty()) }
+        var kutipan by remember(editing) { mutableStateOf(editing?.kutipan.orEmpty()) }
+        var sumber by remember(editing) { mutableStateOf(editing?.sumber.orEmpty()) }
+        var ref by remember(editing) { mutableStateOf(editing?.referensi.orEmpty()) }
+        var jelaskan by remember(editing) { mutableStateOf(editing?.penjelasan.orEmpty()) }
+        var templateId by remember(editing) { mutableStateOf(editing?.templateId?.ifBlank { "EMERALD" } ?: "EMERALD") }
+        var imageUri by remember(editing) { mutableStateOf(editing?.imageUri.orEmpty()) }
+        var imageUrlInput by remember(editing) {
+            mutableStateOf(editing?.imageUri?.takeIf { it.startsWith("http") }.orEmpty())
+        }
+        var isCompressing by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
 
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
-                ProofStorageHelper.copyProofImage(context, uri)
-                    .onSuccess { imageUri = it }
-                    .onFailure { vm.showMessage("Gagal memuat gambar quote.") }
+                isCompressing = true
+                scope.launch {
+                    compressQuoteImageToDataUri(context, uri)
+                        .onSuccess { dataUri ->
+                            imageUri = dataUri
+                            imageUrlInput = ""
+                            vm.showMessage("Gambar siap disinkronkan ke semua akun.")
+                        }
+                        .onFailure {
+                            ProofStorageHelper.copyProofImage(context, uri)
+                                .onSuccess { localPath ->
+                                    imageUri = localPath
+                                    vm.showMessage("Gambar dimuat lokal.")
+                                }
+                                .onFailure { vm.showMessage("Gagal memproses gambar quote.") }
+                        }
+                    isCompressing = false
+                }
             }
         }
 
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            title = { Text("Upload Quote Islami") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(judul, { judul = it }, label = { Text("Judul / Tema") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(kutipan, { kutipan = it }, label = { Text("Kutipan (sumber valid)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(sumber, { sumber = it }, label = { Text("Penulis / Perawi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(ref, { ref = it }, label = { Text("Referensi Ayat / Hadis / Kitab") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(jelaskan, { jelaskan = it }, label = { Text("Penjelasan Singkat") }, modifier = Modifier.fillMaxWidth())
+        Dialog(onDismissRequest = { if (!isCompressing) showComposer = false }) {
+            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(
+                    modifier = Modifier
+                        .padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        if (editing == null) "Buat Quote Islami" else "Edit Quote Islami",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                    OutlinedButton(
-                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        modifier = Modifier.fillMaxWidth().testTag("pick_quote_image")
-                    ) {
-                        Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (imageUri.isBlank()) "Pilih Gambar Quote (Wajib)" else "Ganti Gambar Quote ✓")
+                    Text("Pratinjau Langsung:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    QuotePosterCard(
+                        judul = judul.ifBlank { "Hikmah Harian" },
+                        kutipan = kutipan,
+                        sumber = sumber,
+                        referensi = ref,
+                        imageUri = imageUri.ifBlank { imageUrlInput.trim() },
+                        templateId = templateId,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp))
+                    )
+
+                    Text("Pilih Tema Latar:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(QuoteTemplates.styles, key = { it.id }) { style ->
+                            FilterChip(
+                                selected = templateId == style.id,
+                                onClick = { templateId = style.id },
+                                label = { Text(style.label) },
+                                modifier = Modifier.testTag("quote_tpl_${style.id.lowercase()}")
+                            )
+                        }
                     }
-                    if (imageUri.isNotBlank()) {
-                        AsyncImage(
-                            model = imageUri,
-                            contentDescription = "Pratinjau gambar quote",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(140.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        )
-                    } else {
-                        Text(
-                            "Sertakan gambar latar atau poster quote sebelum menerbitkan.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+
+                    OutlinedTextField(judul, { judul = it }, label = { Text("Judul / Tema") }, placeholder = { Text("Contoh: Hikmah Menuntut Ilmu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(kutipan, { kutipan = it }, label = { Text("Isi Kutipan (Wajib)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(sumber, { sumber = it }, label = { Text("Penulis / Perawi (Wajib)") }, placeholder = { Text("Contoh: HR. Muslim / Imam Al-Ghazali") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(ref, { ref = it }, label = { Text("Referensi Ayat / Hadis / Kitab") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(jelaskan, { jelaskan = it }, label = { Text("Penjelasan Singkat") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !isCompressing,
+                            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("pick_quote_image")
+                        ) {
+                            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isCompressing) "Proses..." else if (imageUri.isBlank()) "Gambar (Opsional)" else "Ganti Gambar", maxLines = 1)
+                        }
+                        if (imageUri.isNotBlank() || imageUrlInput.isNotBlank()) {
+                            TextButton(
+                                onClick = {
+                                    imageUri = ""
+                                    imageUrlInput = ""
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Hapus Foto") }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = imageUrlInput,
+                        onValueChange = {
+                            imageUrlInput = it
+                            if (it.startsWith("https://")) imageUri = it.trim()
+                        },
+                        label = { Text("Atau URL Gambar HTTPS (Opsional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !isCompressing,
+                            onClick = { showComposer = false },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Batal") }
+                        Button(
+                            enabled = !isCompressing && kutipan.isNotBlank() && sumber.isNotBlank(),
+                            onClick = {
+                                val finalImg = imageUri.ifBlank {
+                                    imageUrlInput.trim().takeIf { it.startsWith("https://") }.orEmpty()
+                                }
+                                if (editing == null) {
+                                    vm.addQuote(
+                                        judul = judul.trim().ifBlank { "Hikmah Harian" },
+                                        kutipan = kutipan.trim(),
+                                        sumber = sumber.trim(),
+                                        ref = ref.trim(),
+                                        penjelasan = jelaskan.trim(),
+                                        imageUri = finalImg,
+                                        templateId = templateId
+                                    )
+                                } else {
+                                    vm.updateQuote(
+                                        existing = editing,
+                                        judul = judul.trim().ifBlank { "Hikmah Harian" },
+                                        kutipan = kutipan.trim(),
+                                        sumber = sumber.trim(),
+                                        ref = ref.trim(),
+                                        penjelasan = jelaskan.trim(),
+                                        imageUri = finalImg,
+                                        templateId = templateId
+                                    )
+                                }
+                                showComposer = false
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("submit_upload_quote")
+                        ) { Text(if (editing == null) "Terbitkan" else "Simpan") }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = kutipan.isNotBlank() && sumber.isNotBlank() && imageUri.isNotBlank(),
-                    onClick = {
-                        vm.addQuote(
-                            judul = judul.ifBlank { "Hikmah Harian" },
-                            kutipan = kutipan.trim(),
-                            sumber = sumber.trim(),
-                            ref = ref.trim(),
-                            penjelasan = jelaskan.trim(),
-                            imageUri = imageUri
-                        )
-                        showAdd = false
-                    },
-                    modifier = Modifier.testTag("submit_upload_quote")
-                ) { Text("Terbitkan") }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Batal") } }
-        )
+            }
+        }
     }
 
     imagePreview?.let { q ->

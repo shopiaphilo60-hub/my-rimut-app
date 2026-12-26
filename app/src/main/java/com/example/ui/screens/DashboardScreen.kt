@@ -821,7 +821,7 @@ fun DashboardScreen(
                     QuickShortcut("Kirim Uang", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Penilaian", Icons.Outlined.Grading, Gold600, AppRoute.PENILAIAN),
                     QuickShortcut("Tagihan", Icons.Outlined.ReceiptLong, StatusDanger, AppRoute.KEUANGAN),
-                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald800, AppRoute.AL_QURAN),
+                    QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald800, AppRoute.PENGUMUMAN),
                     QuickShortcut("Kitab Anak", Icons.Outlined.MenuBook, Emerald700, AppRoute.KITAB_KUNING),
                     QuickShortcut("Absensi Anak", Icons.Outlined.FactCheck, StatusInfo, AppRoute.ABSENSI),
                     QuickShortcut("Perizinan", Icons.Outlined.Badge, Gold600, AppRoute.PERIZINAN),
@@ -832,7 +832,7 @@ fun DashboardScreen(
                     QuickShortcut("Kirim Dana", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Alumni", Icons.Outlined.WorkspacePremium, Emerald800, AppRoute.ALUMNI),
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
-                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald700, AppRoute.AL_QURAN),
+                    QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Kajian Islami", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI),
                     QuickShortcut("Quotes", Icons.Outlined.FormatQuote, Gold700, AppRoute.QUOTES),
@@ -843,7 +843,7 @@ fun DashboardScreen(
                     QuickShortcut("Kirim Dana", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Jama'ah", Icons.Outlined.Diversity3, Emerald800, AppRoute.JAMAAH),
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
-                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald700, AppRoute.AL_QURAN),
+                    QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Kajian Islami", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI),
                     QuickShortcut("Quotes", Icons.Outlined.FormatQuote, Gold700, AppRoute.QUOTES),
@@ -851,7 +851,7 @@ fun DashboardScreen(
                     QuickShortcut("Pengaturan", Icons.Outlined.Settings, Emerald900, AppRoute.PENGATURAN)
                 )
                 else -> listOfNotNull(
-                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald800, AppRoute.AL_QURAN),
+                    QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald800, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
                     if (RoleAccess.canViewKirimanUang(role)) QuickShortcut("Kirim Uang", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG) else null,
                     if (RoleAccess.canViewPenilaian(role)) QuickShortcut("Penilaian", Icons.Outlined.Grading, Gold700, AppRoute.PENILAIAN) else null,

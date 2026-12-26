@@ -289,7 +289,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'latestVersionName', 'latestVersionCode', 'apkDownloadUrl',
           'webPageUrl', 'versionJsonUrl', 'releaseNotes',
-          'publishedDate', 'isForceUpdate', 'updatedBy', 'updatedAt'
+          'publishedDate', 'isForceUpdate', 'isSharedToUsers', 'sharedAtLabel',
+          'updatedBy', 'updatedAt'
         ]) &&
         data.latestVersionName is string && data.latestVersionName.size() >= 1 && data.latestVersionName.size() <= 40 &&
         data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 999999 &&
@@ -299,6 +300,8 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'releaseNotes', 2000) &&
         isOptionalBoundedString(data, 'publishedDate', 30) &&
         (!('isForceUpdate' in data) || data.isForceUpdate is bool) &&
+        (!('isSharedToUsers' in data) || data.isSharedToUsers is bool) &&
+        isOptionalBoundedString(data, 'sharedAtLabel', 40) &&
         isOptionalBoundedString(data, 'updatedBy', 120) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -367,7 +370,11 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'category', 80) &&
         (!( 'nominal' in data ) || (data.nominal is int && data.nominal >= 0)) &&
         isOptionalBoundedString(data, 'dateIso', 30) &&
-        data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 8000 &&
+        data.payloadJson is string && data.payloadJson.size() >= 2 && (
+          (expectedType == 'quotes_cloud' && data.payloadJson.size() <= 250000) ||
+          (expectedType == 'articles_cloud' && data.payloadJson.size() <= 32000) ||
+          data.payloadJson.size() <= 8000
+        ) &&
         isOptionalBoundedString(data, 'targetAudience', 80) &&
         (!('recipientUids' in data) || (data.recipientUids is list && data.recipientUids.size() <= 40)) &&
         isOptionalBoundedString(data, 'updatedBy', 120) &&
@@ -574,11 +581,11 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
-    // App APK release info (all signed-in users can read to check updates; Super Admin manages)
+    // App APK release info (all signed-in users read; Admin Terpadu & Super Admin manage/share)
     match /app_meta/release_info {
       allow get: if isSignedIn();
       allow list: if false;
-      allow create, update: if isSuperAdmin() && isValidAppReleaseConfig(incoming());
+      allow create, update: if isStaffAdmin() && isValidAppReleaseConfig(incoming());
       allow delete: if isSuperAdmin();
     }
 

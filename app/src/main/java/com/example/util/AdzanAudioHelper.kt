@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.example.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -31,28 +32,29 @@ object AdzanToneOptions {
         val id: String,
         val label: String,
         val subtitle: String,
-        val streamUrl: String? = null
+        val streamUrl: String? = null,
+        val rawResId: Int? = null
     )
 
-    // Verified live HTTP 200 direct MP3 streams (praytimes.org)
+    // Bundled offline MP3s inside APK + optional streaming/download options
     val builtInOptions: List<Option> = listOf(
         Option(
             id = ADZAN_MAKKAH,
             label = "Adzan Makkah",
-            subtitle = "Masjidil Haram • Streaming & offline",
-            streamUrl = "https://praytimes.org/audio/sunni/Adhan-Makkah.mp3"
+            subtitle = "Masjidil Haram • Langsung tersedia offline",
+            rawResId = R.raw.adzan_makkah
         ),
         Option(
             id = ADZAN_MADINAH,
             label = "Adzan Madinah",
-            subtitle = "Masjid Nabawi • Streaming & offline",
-            streamUrl = "https://praytimes.org/audio/sunni/Adhan-Madinah.mp3"
+            subtitle = "Masjid Nabawi • Langsung tersedia offline",
+            rawResId = R.raw.adzan_madinah
         ),
         Option(
             id = ADZAN_SUBUH,
             label = "Adzan Subuh / Halab",
-            subtitle = "Lembut & khusyuk untuk Subuh",
-            streamUrl = "https://praytimes.org/audio/sunni/Adhan-Halab.mp3"
+            subtitle = "Lembut & khusyuk • Langsung tersedia offline",
+            rawResId = R.raw.adzan_subuh
         ),
         Option(
             id = ADZAN_MESIR,
@@ -119,6 +121,8 @@ object AdzanToneOptions {
         CUSTOM_AUDIO -> customName.ifBlank { "Audio Adzan Kustom" }
         else -> builtInOptions.firstOrNull { it.id == norm }?.label ?: "Adzan Makkah"
     }
+
+    fun isBundled(optionId: String): Boolean = optionFor(optionId)?.rawResId != null
 }
 
 object AdzanAudioHelper {
@@ -303,16 +307,21 @@ object AdzanAudioHelper {
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             else -> {
-                val cached = cacheFileFor(context, norm)
-                if (cached.exists() && cached.length() > 10_000L) {
-                    Uri.fromFile(cached)
-                } else if (allowStream) {
-                    AdzanToneOptions.optionFor(norm)?.streamUrl?.let { Uri.parse(it) }
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                val opt = AdzanToneOptions.optionFor(norm)
+                val bundledRes = opt?.rawResId
+                if (bundledRes != null) {
+                    Uri.parse("android.resource://${context.packageName}/$bundledRes")
                 } else {
-                    // Safe offline fallback for AlarmReceiver when MP3 isn't downloaded yet
-                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    val cached = cacheFileFor(context, norm)
+                    if (cached.exists() && cached.length() > 10_000L) {
+                        Uri.fromFile(cached)
+                    } else if (allowStream) {
+                        opt?.streamUrl?.let { Uri.parse(it) }
+                            ?: Uri.parse("android.resource://${context.packageName}/${R.raw.adzan_makkah}")
+                    } else {
+                        // Safe offline fallback to bundled Adzan Makkah inside APK
+                        Uri.parse("android.resource://${context.packageName}/${R.raw.adzan_makkah}")
+                    }
                 }
             }
         }

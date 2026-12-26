@@ -763,7 +763,16 @@ class MyRimutRepository(private val db: MyRimutDatabase) {
         log(actor, "Quotes Islami", "TAMBAH", q.judul)
     }
 
+    suspend fun updateQuote(actor: UserAccount, q: DailyQuote): Result<Unit> = runCatching {
+        sys.insertQuote(q)
+        log(actor, "Quotes Islami", "UBAH", q.judul)
+    }
+
     suspend fun toggleQuoteFav(q: DailyQuote) = sys.toggleQuoteFavorite(q.id, !q.isFavorite)
+
+    suspend fun updateUserFullName(actor: UserAccount, newName: String): Result<Unit> = runCatching {
+        sys.updateUser(actor.copy(fullName = newName.trim().take(100)))
+    }
 
     suspend fun addArticle(actor: UserAccount, a: IslamicArticle): Result<Unit> = runCatching {
         sys.insertArticle(a)

@@ -55,12 +55,47 @@ class CloudHydrator(private val db: MyRimutDatabase) {
             }
             if (match == null) {
                 sys.insertQuote(mapped)
-            } else if (match.kutipan != mapped.kutipan || match.penjelasan != mapped.penjelasan) {
+            } else if (
+                match.kutipan != mapped.kutipan ||
+                match.sumber != mapped.sumber ||
+                match.referensi != mapped.referensi ||
+                match.penjelasan != mapped.penjelasan ||
+                match.templateId != mapped.templateId ||
+                (mapped.imageUri.isNotBlank() && match.imageUri != mapped.imageUri)
+            ) {
                 sys.insertQuote(
                     mapped.copy(
                         id = match.id,
                         isFavorite = match.isFavorite,
-                        imageUri = match.imageUri.ifBlank { mapped.imageUri }
+                        imageUri = mapped.imageUri.ifBlank { match.imageUri }
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun syncArticles(records: List<CloudOperationalRecord>) {
+        if (records.isEmpty()) return
+        val existing = sys.getAllArticles().first()
+        records.forEach { rec ->
+            val mapped = CloudPayloadMapper.toArticle(rec) ?: return@forEach
+            val match = existing.firstOrNull {
+                it.judul.equals(mapped.judul, ignoreCase = true) &&
+                    it.tanggalPublikasi == mapped.tanggalPublikasi
+            }
+            if (match == null) {
+                sys.insertArticle(mapped)
+            } else if (
+                match.isi != mapped.isi ||
+                match.kategori != mapped.kategori ||
+                match.referensi != mapped.referensi ||
+                match.isWeekly != mapped.isWeekly ||
+                match.status != mapped.status
+            ) {
+                sys.insertArticle(
+                    mapped.copy(
+                        id = match.id,
+                        isFavorite = match.isFavorite
                     )
                 )
             }

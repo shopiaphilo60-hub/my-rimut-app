@@ -233,6 +233,10 @@ data class AppReleaseConfig(
     @get:com.google.firebase.firestore.PropertyName("isForceUpdate")
     @com.google.firebase.firestore.PropertyName("isForceUpdate")
     val isForceUpdate: Boolean = false,
+    @get:com.google.firebase.firestore.PropertyName("isSharedToUsers")
+    @com.google.firebase.firestore.PropertyName("isSharedToUsers")
+    val isSharedToUsers: Boolean = false,
+    val sharedAtLabel: String = "",
     val updatedBy: String = "",
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

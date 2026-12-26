@@ -341,6 +341,7 @@ data class DailyQuote(
     val penjelasan: String,
     val tanggal: String,
     val imageUri: String = "",
+    val templateId: String = "EMERALD",
     val isFavorite: Boolean = false
 )
 
