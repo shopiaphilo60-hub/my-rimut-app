@@ -159,6 +159,8 @@ enum class AppRoute(val route: String, val label: String) {
     ALUMNI("alumni", "Alumni Pesantren"),
     JAMAAH("jamaah", "Jama'ah Pesantren"),
     JADWAL_SHOLAT("jadwal_sholat", "Jadwal Sholat"),
+    TAHLIL("tahlil", "Tahlil & Doa"),
+    SHOLAWAT("sholawat", "Sholawat"),
     QUOTES("quotes", "Quotes Islami"),
     KAJIAN_ISLAMI("kajian_islami", "Kajian Islami"),
     KEGIATAN("kegiatan", "Kegiatan"),

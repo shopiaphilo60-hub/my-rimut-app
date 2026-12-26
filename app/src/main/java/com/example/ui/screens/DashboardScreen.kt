@@ -826,6 +826,8 @@ fun DashboardScreen(
                     QuickShortcut("Absensi Anak", Icons.Outlined.FactCheck, StatusInfo, AppRoute.ABSENSI),
                     QuickShortcut("Perizinan", Icons.Outlined.Badge, Gold600, AppRoute.PERIZINAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold700, AppRoute.JADWAL_SHOLAT),
+                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     QuickShortcut("Kajian", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI)
                 )
                 UserRole.ALUMNI -> listOf(
@@ -834,6 +836,8 @@ fun DashboardScreen(
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
+                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     QuickShortcut("Kajian Islami", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI),
                     QuickShortcut("Quotes", Icons.Outlined.FormatQuote, Gold700, AppRoute.QUOTES),
                     QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN),
@@ -845,6 +849,8 @@ fun DashboardScreen(
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
+                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     QuickShortcut("Kajian Islami", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI),
                     QuickShortcut("Quotes", Icons.Outlined.FormatQuote, Gold700, AppRoute.QUOTES),
                     QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN),
@@ -853,6 +859,8 @@ fun DashboardScreen(
                 else -> listOfNotNull(
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald800, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
+                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     if (RoleAccess.canViewKirimanUang(role)) QuickShortcut("Kirim Uang", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG) else null,
                     if (RoleAccess.canViewPenilaian(role)) QuickShortcut("Penilaian", Icons.Outlined.Grading, Gold700, AppRoute.PENILAIAN) else null,
                     QuickShortcut("Kitab Kuning", Icons.Outlined.MenuBook, Emerald700, AppRoute.KITAB_KUNING),

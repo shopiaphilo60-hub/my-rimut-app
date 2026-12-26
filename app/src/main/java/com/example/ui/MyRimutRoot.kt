@@ -64,6 +64,8 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
         NavMenuItem(AppRoute.ALUMNI, Icons.Outlined.WorkspacePremium, "Jejaring & Komunitas"),
         NavMenuItem(AppRoute.JAMAAH, Icons.Outlined.Diversity3, "Jejaring & Komunitas"),
         NavMenuItem(AppRoute.JADWAL_SHOLAT, Icons.Outlined.Mosque, "Ibadah & Dakwah"),
+        NavMenuItem(AppRoute.TAHLIL, Icons.Outlined.MenuBook, "Ibadah & Dakwah"),
+        NavMenuItem(AppRoute.SHOLAWAT, Icons.Outlined.AutoAwesome, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.QUOTES, Icons.Outlined.FormatQuote, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KAJIAN_ISLAMI, Icons.Outlined.AutoStories, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KEGIATAN, Icons.Outlined.Event, "Sistem & Laporan"),
@@ -77,7 +79,7 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
     if (role == UserRole.ALUMNI) {
         val allowed = setOf(
             AppRoute.DASHBOARD, AppRoute.ALUMNI, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-            AppRoute.JADWAL_SHOLAT, AppRoute.QUOTES,
+            AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
             AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
         )
         return all.filter { it.route in allowed }
@@ -86,7 +88,7 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
     if (role == UserRole.JAMAAH) {
         val allowed = setOf(
             AppRoute.DASHBOARD, AppRoute.JAMAAH, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-            AppRoute.JADWAL_SHOLAT, AppRoute.QUOTES,
+            AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
             AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
         )
         return all.filter { it.route in allowed }
@@ -377,6 +379,8 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                                 currentRoute = AppRoute.KIRIMAN_UANG
                             }
                             AppRoute.JADWAL_SHOLAT -> PrayerScheduleScreen(vm)
+                            AppRoute.TAHLIL -> TahlilScreen(vm)
+                            AppRoute.SHOLAWAT -> SholawatScreen(vm)
                             AppRoute.QUOTES -> QuotesScreen(vm)
                             AppRoute.KAJIAN_ISLAMI -> KajianIslamiScreen(vm)
                             AppRoute.KEGIATAN -> KegiatanScreen(vm)

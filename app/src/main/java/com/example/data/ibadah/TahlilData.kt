@@ -1,0 +1,234 @@
+package com.example.data.ibadah
+
+data class IbadahVerse(
+    val id: String,
+    val title: String,
+    val instruction: String = "",
+    val arabic: String,
+    val latin: String,
+    val translation: String,
+    val targetCount: Int = 1,
+    val sectionLabel: String = "Bacaan Tahlil"
+)
+
+object TahlilData {
+
+    val doaTahlil: List<IbadahVerse> = listOf(
+        IbadahVerse(
+            id = "doa_1",
+            title = "Pembuka Doa Tahlil",
+            instruction = "Dibaca setelah selesai susunan tahlil",
+            arabic = "أَعُوْذُ بِاللهِ مِنَ الشَّيْطَانِ الرَّجِيْمِ. بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ. اَلْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِيْنَ حَمْدَ الشَّاكِرِيْنَ حَمْدَ النَّاعِمِيْنَ حَمْدًا يُوَافِيْ نِعَمَهُ وَيُكَافِئُ مَزِيْدَهُ، يَا رَبَّنَا لَكَ الْحَمْدُ كَمَا يَنْبَغِيْ لِجَلَالِ وَجْهِكَ وَعَظِيْمِ سُلْطَانِكَ.",
+            latin = "A'uudzu billaahi minasy syaithaanir rajiim. Bismillaahir rahmaanir rahiim. Alhamdu lillaahi rabbil 'aalamiin hamdasy syaakiriin hamdan naa'imiin hamdan yuwaafii ni'amahu wa yukaafi'u maziidah. Yaa rabbanaa lakal hamdu kamaa yanbaghii lijalaali wajhika wa 'azhiimi sulthaanik.",
+            translation = "Aku berlindung kepada Allah dari godaan setan yang terkutuk. Dengan menyebut nama Allah Yang Maha Pengasih lagi Maha Penyayang. Segala puji bagi Allah Tuhan semesta alam, pujian orang-orang yang bersyukur dan memperoleh nikmat, pujian yang menyamai nikmat-Nya dan sebanding dengan tambahan-Nya. Wahai Tuhan kami, hanya bagi-Mu segala puji sebagaimana layak bagi keagungan Dzat-Mu dan kebesaran kekuasaan-Mu.",
+            sectionLabel = "Doa Tahlil"
+        ),
+        IbadahVerse(
+            id = "doa_2",
+            title = "Sholawat Pembuka Doa",
+            arabic = "اَللّٰهُمَّ صَلِّ وَسَلِّمْ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِ سَيِّدِنَا مُحَمَّدٍ.",
+            latin = "Allaahumma shalli wa sallim 'alaa sayyidinaa Muhammadin wa 'alaa aali sayyidinaa Muhammad.",
+            translation = "Ya Allah, limpahkanlah rahmat dan keselamatan kepada junjungan kami Nabi Muhammad dan kepada keluarga junjungan kami Nabi Muhammad.",
+            sectionLabel = "Doa Tahlil"
+        ),
+        IbadahVerse(
+            id = "doa_3",
+            title = "Penyampaian Pahala Bacaan",
+            arabic = "اَللّٰهُمَّ تَقَبَّلْ وَأَوْصِلْ ثَوَابَ مَا قَرَأْنَاهُ مِنَ الْقُرْآنِ الْعَظِيْمِ، وَمَا هَلَّلْنَا وَمَا سَبَّحْنَا وَمَا اسْتَغْفَرْنَا وَمَا صَلَّيْنَا عَلَى سَيِّدِنَا مُحَمَّدٍ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ هَدِيَّةً وَاصِلَةً وَرَحْمَةً نَازِلَةً وَبَرَكَةً شَامِلَةً إِلَى حَضْرَةِ حَبِيْبِنَا وَشَفِيْعِنَا وَقُرَّةِ أَعْيُنِنَا سَيِّدِنَا وَمَوْلَانَا مُحَمَّدٍ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ.",
+            latin = "Allaahumma taqabbal wa aushil tsawaaba maa qara'naahu minal qur'aanil 'azhiim, wa maa hallalnaa wa maa sabbahnaa wamas taghfarnaa wa maa shallainaa 'alaa sayyidinaa Muhammadin shallallaahu 'alaihi wa sallam hadiyyatan waashilatan wa rahmatan naazilatan wa barakatan syaamilatan ilaa hadhrati habiibinaa wa syafii'inaa wa qurrati a'yuninaa sayyidinaa wa maulaanaa Muhammadin shallallaahu 'alaihi wa sallam.",
+            translation = "Ya Allah, terimalah dan sampaikanlah pahala bacaan Al-Qur'an yang agung yang kami baca, tahlil kami, tasbih kami, istighfar kami, dan sholawat kami atas junjungan kami Nabi Muhammad SAW sebagai hadiah yang sampai, rahmat yang turun, dan keberkahan yang merata ke hadapan kekasih kami, pemberi syafaat kami, dan penyejuk mata kami Nabi Muhammad SAW.",
+            sectionLabel = "Doa Tahlil"
+        ),
+        IbadahVerse(
+            id = "doa_4",
+            title = "Doa untuk Ahli Kubur",
+            arabic = "اَللّٰهُمَّ اغْفِرْ لَهُمْ وَارْحَمْهُمْ وَعَافِهِمْ وَاعْفُ عَنْهُمْ، اَللّٰهُمَّ أَنْزِلِ الرَّحْمَةَ وَالْمَغْفِرَةَ عَلَى أَهْلِ الْقُبُوْرِ مِنْ أَهْلِ لَا إِلٰهَ إِلَّا اللهُ مُحَمَّدٌ رَسُوْلُ اللهِ.",
+            latin = "Allaahummaghfir lahum warhamhum wa 'aafihim wa'fu 'anhum. Allaahumma anzilir rahmata wal maghfirata 'alaa ahlil qubuuri min ahli laa ilaaha illallaahu Muhammadur rasuulullaah.",
+            translation = "Ya Allah, ampunilah mereka, sayangilah mereka, sejahterakanlah mereka, dan maafkanlah kesalahan mereka. Ya Allah, turunkanlah rahmat dan ampunan kepada para ahli kubur dari golongan ahli Laa ilaaha illallaah Muhammadur rasuulullaah.",
+            sectionLabel = "Doa Tahlil"
+        ),
+        IbadahVerse(
+            id = "doa_5",
+            title = "Doa Kebaikan Dunia Akhirat & Penutup",
+            arabic = "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ. سُبْحَانَ رَبِّكَ رَبِّ الْعِزَّةِ عَمَّا يَصِفُوْنَ وَسَلَامٌ عَلَى الْمُرْسَلِيْنَ وَالْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِيْنَ. الْفَاتِحَة.",
+            latin = "Rabbanaa aatinaa fid dunyaa hasanatan wa fil aakhirati hasanatan wa qinaa 'adzaaban naar. Subhaana rabbika rabbil 'izzati 'ammaa yashifuun, wa salaamun 'alal mursaliin, wal hamdu lillaahi rabbil 'aalamiin. Al-Faatihah.",
+            translation = "Ya Tuhan kami, berikanlah kepada kami kebaikan di dunia dan kebaikan di akhirat, serta peliharalah kami dari siksa api neraka. Maha Suci Tuhanmu Yang mempunyai keperkasaan dari apa yang mereka sifatkan. Dan kesejahteraan dilimpahkan atas para rasul. Dan segala puji bagi Allah Tuhan semesta alam. Al-Fatihah.",
+            sectionLabel = "Doa Tahlil"
+        )
+    )
+
+    val tahlilLengkap: List<IbadahVerse> = listOf(
+        IbadahVerse(
+            id = "th_1",
+            title = "1. Ilaa Hadhratin Nabiyyil Musthafa",
+            instruction = "Dilanjutkan membaca Surat Al-Fatihah",
+            arabic = "إِلَى حَضْرَةِ النَّبِيِّ الْمُصْطَفَى سَيِّدِنَا مُحَمَّدٍ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ وَآلِهِ وَأَزْوَاجِهِ وَأَوْلَادِهِ وَذُرِّيَّاتِهِ، الْفَاتِحَةُ.",
+            latin = "Ilaa hadhratin nabiyyil musthafaa sayyidinaa Muhammadin shallallaahu 'alaihi wa sallam, wa aalihi wa azwaajihi wa aulaadihi wa dzurriyyaatihi. Al-Faatihah.",
+            translation = "Kepada yang terhormat Nabi Muhammad SAW yang terpilih, keluarga, istri-istri, putra-putri, dan seluruh keturunannya. Al-Fatihah.",
+            sectionLabel = "Tawassul"
+        ),
+        IbadahVerse(
+            id = "th_2",
+            title = "2. Hadiah untuk Para Wali, Ulama & Ahlul Qubur",
+            instruction = "Sebutkan nama almarhum/almarhumah bila diniatkan khusus, lalu Al-Fatihah",
+            arabic = "ثُمَّ إِلَى جَمِيْعِ أَهْلِ الْقُبُوْرِ مِنَ الْمُسْلِمِيْنَ وَالْمُسْلِمَاتِ وَالْمُؤْمِنِيْنَ وَالْمُؤْمِنَاتِ مِنْ مَشَارِقِ الْأَرْضِ وَمَغَارِبِهَا بَرِّهَا وَبَحْرِهَا خُصُوْصًا إِلَى آبَائِنَا وَأُمَّهَاتِنَا وَأَجْدَادِنَا وَجَدَّاتِنَا وَمَشَايِخِنَا، لَهُمُ الْفَاتِحَةُ.",
+            latin = "Tsumma ilaa jamii'i ahlil qubuuri minal muslimiina wal muslimaat, wal mu'miniina wal mu'minaat, min masyaariqil ardhi wa maghaaribihaa barrihaa wa bahrihaa, khushuushan ilaa aabaa'inaa wa ummahaatinaa wa ajdaadinaa wa jaddaatinaa wa masyaayikhinaa. Lahumul Faatihah.",
+            translation = "Kemudian kepada seluruh ahli kubur dari kalangan kaum muslimin dan muslimat, mukminin dan mukminat, dari timur hingga barat bumi, di darat maupun di laut, terkhusus kepada bapak, ibu, kakek, nenek, dan guru-guru kami. Al-Fatihah.",
+            sectionLabel = "Tawassul"
+        ),
+        IbadahVerse(
+            id = "th_3",
+            title = "3. Surat Al-Ikhlas",
+            instruction = "Dibaca 3 kali",
+            arabic = "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ. قُلْ هُوَ اللّٰهُ أَحَدٌ، اَللّٰهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُوْلَدْ، وَلَمْ يَكُنْ لَّهُ كُفُوًا أَحَدٌ.",
+            latin = "Bismillaahir rahmaanir rahiim. Qul huwallaahu ahad. Allaahush shamad. Lam yalid wa lam yuulad. Wa lam yakul lahuu kufuwan ahad.",
+            translation = "Katakanlah: Dialah Allah Yang Maha Esa. Allah tempat meminta segala sesuatu. Dia tidak beranak dan tidak pula diperanakkan. Dan tidak ada sesuatu yang setara dengan Dia.",
+            targetCount = 3,
+            sectionLabel = "Surat Pendek"
+        ),
+        IbadahVerse(
+            id = "th_4",
+            title = "4. Tahlil & Takbir",
+            arabic = "لَا إِلٰهَ إِلَّا اللهُ وَاللهُ أَكْبَرُ.",
+            latin = "Laa ilaaha illallaahu wallaahu akbar.",
+            translation = "Tiada Tuhan selain Allah dan Allah Maha Besar.",
+            sectionLabel = "Surat Pendek"
+        ),
+        IbadahVerse(
+            id = "th_5",
+            title = "5. Surat Al-Falaq",
+            arabic = "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ. قُلْ أَعُوْذُ بِرَبِّ الْفَلَقِ، مِنْ شَرِّ مَا خَلَقَ، وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِنْ شَرِّ النَّفّٰثٰتِ فِي الْعُقَدِ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ.",
+            latin = "Qul a'uudzu birabbil falaq. Min syarri maa khalaq. Wa min syarri ghaasiqin idzaa waqab. Wa min syarrin naffaatsaati fil 'uqad. Wa min syarri haasidin idzaa hasad.",
+            translation = "Katakanlah: Aku berlindung kepada Tuhan yang menguasai waktu subuh, dari kejahatan makhluk-Nya, dari kejahatan malam apabila telah gelap gulita, dari kejahatan perempuan-perempuan penyihir, dan dari kejahatan orang yang dengki apabila ia dengki.",
+            sectionLabel = "Surat Pendek"
+        ),
+        IbadahVerse(
+            id = "th_6",
+            title = "6. Tahlil & Takbir",
+            arabic = "لَا إِلٰهَ إِلَّا اللهُ وَاللهُ أَكْبَرُ.",
+            latin = "Laa ilaaha illallaahu wallaahu akbar.",
+            translation = "Tiada Tuhan selain Allah dan Allah Maha Besar.",
+            sectionLabel = "Surat Pendek"
+        ),
+        IbadahVerse(
+            id = "th_7",
+            title = "7. Surat An-Nas",
+            arabic = "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ. قُلْ أَعُوْذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلٰهِ النَّاسِ، مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِيْ يُوَسْوِسُ فِيْ صُدُوْرِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ.",
+            latin = "Qul a'uudzu birabbin naas. Malikin naas. Ilaahin naas. Min syarril waswaasil khannaas. Alladzii yuwaswisu fii shuduurin naas. Minal jinnati wan naas.",
+            translation = "Katakanlah: Aku berlindung kepada Tuhannya manusia, Raja manusia, Sembahan manusia, dari kejahatan bisikan setan yang bersembunyi, yang membisikkan kejahatan ke dalam dada manusia, dari golongan jin dan manusia.",
+            sectionLabel = "Surat Pendek"
+        ),
+        IbadahVerse(
+            id = "th_8",
+            title = "8. Tahlil & Takbir",
+            arabic = "لَا إِلٰهَ إِلَّا اللهُ وَاللهُ أَكْبَرُ.",
+            latin = "Laa ilaaha illallaahu wallaahu akbar.",
+            translation = "Tiada Tuhan selain Allah dan Allah Maha Besar.",
+            sectionLabel = "Surat Pendek"
+        ),
+        IbadahVerse(
+            id = "th_9",
+            title = "9. Surat Al-Fatihah",
+            arabic = "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ. اَلْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِيْنَ. اَلرَّحْمٰنِ الرَّحِيْمِ. مَالِكِ يَوْمِ الدِّيْنِ. إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِيْنُ. اِهْدِنَا الصِّرَاطَ الْمُسْتَقِيْمَ. صِرَاطَ الَّذِيْنَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوْبِ عَلَيْهِمْ وَلَا الضَّالِّيْنَ. آمِيْنَ.",
+            latin = "Bismillaahir rahmaanir rahiim. Alhamdu lillaahi rabbil 'aalamiin. Arrahmaanir rahiim. Maaliki yaumid diin. Iyyaaka na'budu wa iyyaaka nasta'iin. Ihdinash shiraathal mustaqiim. Shiraathal ladziina an'amta 'alaihim ghairil maghdhuubi 'alaihim wa ladh dhaalliin. Aamiin.",
+            translation = "Dengan menyebut nama Allah Yang Maha Pengasih lagi Maha Penyayang. Segala puji bagi Allah Tuhan semesta alam. Yang Maha Pengasih lagi Maha Penyayang. Pemilik hari pembalasan. Hanya kepada-Mu kami menyembah dan memohon pertolongan. Tunjukilah kami jalan yang lurus, yaitu jalan orang-orang yang Engkau beri nikmat, bukan jalan mereka yang dimurkai dan bukan pula jalan mereka yang sesat. Amin.",
+            sectionLabel = "Ayat Al-Qur'an"
+        ),
+        IbadahVerse(
+            id = "th_10",
+            title = "10. Awal Surat Al-Baqarah (Ayat 1–5)",
+            arabic = "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ. الۤمّۤ. ذٰلِكَ الْكِتٰبُ لَا رَيْبَ فِيْهِ هُدًى لِّلْمُتَّقِيْنَ. الَّذِيْنَ يُؤْمِنُوْنَ بِالْغَيْبِ وَيُقِيْمُوْنَ الصَّلٰوةَ وَمِمَّا رَزَقْنٰهُمْ يُنْفِقُوْنَ. وَالَّذِيْنَ يُؤْمِنُوْنَ بِمَآ أُنْزِلَ إِلَيْكَ وَمَآ أُنْزِلَ مِنْ قَبْلِكَ وَبِالْآخِرَةِ هُمْ يُوْقِنُوْنَ. أُولٰۤئِكَ عَلٰى هُدًى مِّنْ رَّبِّهِمْ وَأُولٰۤئِكَ هُمُ الْمُفْلِحُوْنَ.",
+            latin = "Alif laam miim. Dzaalikal kitaabu laa raiba fiihi hudal lil muttaqiin. Alladziina yu'minuuna bil ghaibi wa yuqiimuunash shalaata wa mimmaa razaqnaahum yunfiquun. Walladziina yu'minuuna bimaa unzila ilaika wa maa unzila min qablika wa bil aakhirati hum yuuqinuun. Ulaa'ika 'alaa hudam mir rabbihim wa ulaa'ika humul muflihuun.",
+            translation = "Alif Lam Mim. Kitab (Al-Qur'an) ini tidak ada keraguan padanya, petunjuk bagi mereka yang bertakwa. Mereka yang beriman kepada yang gaib, mendirikan sholat, dan menginfakkan sebagian rezeki yang Kami berikan. Dan mereka yang beriman kepada kitab yang diturunkan kepadamu dan sebelummu serta yakin akan adanya akhirat. Mereka itulah yang tetap mendapat petunjuk dari Tuhan mereka, dan mereka itulah orang-orang yang beruntung.",
+            sectionLabel = "Ayat Al-Qur'an"
+        ),
+        IbadahVerse(
+            id = "th_11",
+            title = "11. Al-Baqarah Ayat 163 & Ayat Kursi (255)",
+            arabic = "وَإِلٰهُكُمْ إِلٰهٌ وَّاحِدٌ لَآ إِلٰهَ إِلَّا هُوَ الرَّحْمٰنُ الرَّحِيْمُ. اَللّٰهُ لَآ إِلٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّوْمُ، لَا تَأْخُذُهُ سِنَةٌ وَّلَا نَوْمٌ، لَهُ مَا فِي السَّمٰوٰتِ وَمَا فِي الْأَرْضِ، مَنْ ذَا الَّذِيْ يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ، يَعْلَمُ مَا بَيْنَ أَيْدِيْهِمْ وَمَا خَلْفَهُمْ، وَلَا يُحِيْطُوْنَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَآءَ، وَسِعَ كُرْسِيُّهُ السَّمٰوٰتِ وَالْأَرْضَ، وَلَا يَئُوْدُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيْمُ.",
+            latin = "Wa ilaahukum ilaahuw waahidun laa ilaaha illaa huwar rahmaanur rahiim. Allaahu laa ilaaha illaa huwal hayyul qayyuum. Laa ta'khudzuhu sinatuw wa laa nauum. Lahuu maa fis samaawaati wa maa fil ardh. Man dzal ladzii yasyfa'u 'indahu illaa bi'idznih. Ya'lamu maa baina aidiihim wa maa khalfahum wa laa yuhiithuuna bisyai'im min 'ilmihii illaa bimaa syaa'. Wasi'a kursiyyuhus samaawaati wal ardh. Wa laa ya'uuduhu hifzhuhumaa wa huwal 'aliyyul 'azhiim.",
+            translation = "Dan Tuhan kamu adalah Tuhan Yang Maha Esa, tidak ada tuhan selain Dia Yang Maha Pengasih lagi Maha Penyayang. Allah, tidak ada tuhan selain Dia, Yang Mahahidup lagi terus-menerus mengurus makhluk-Nya. Tidak mengantuk dan tidak tidur. Milik-Nya apa yang ada di langit dan di bumi. Kursi-Nya meliputi langit dan bumi, dan Dia tidak merasa berat memelihara keduanya. Dan Dia Mahatinggi lagi Mahabesar.",
+            sectionLabel = "Ayat Al-Qur'an"
+        ),
+        IbadahVerse(
+            id = "th_12",
+            title = "12. Istighfar",
+            instruction = "Dibaca 3 kali",
+            arabic = "أَسْتَغْفِرُ اللهَ الْعَظِيْمَ.",
+            latin = "Astaghfirullaahal 'azhiim.",
+            translation = "Aku memohon ampun kepada Allah Yang Maha Agung.",
+            targetCount = 3,
+            sectionLabel = "Dzikir Utama"
+        ),
+        IbadahVerse(
+            id = "th_13",
+            title = "13. Pengantar Tahlil (Afdhaludz Dzikri)",
+            arabic = "أَفْضَلُ الذِّكْرِ فَاعْلَمْ أَنَّهُ لَا إِلٰهَ إِلَّا اللهُ، حَيٌّ مَوْجُوْدٌ. لَا إِلٰهَ إِلَّا اللهُ، حَيٌّ مَعْبُوْدٌ. لَا إِلٰهَ إِلَّا اللهُ، حَيٌّ بَاقٍ.",
+            latin = "Afdhaludz dzikri fa'lam annahu laa ilaaha illallaah, hayyum maujuud. Laa ilaaha illallaah, hayyum ma'buud. Laa ilaaha illallaah, hayyum baaq.",
+            translation = "Dzikir yang paling utama, ketahuilah bahwa tidak ada tuhan selain Allah, Yang Maha Hidup lagi Maha Ada. Tiada tuhan selain Allah, Yang Maha Hidup lagi Maha Disembah. Tiada tuhan selain Allah, Yang Maha Hidup lagi Maha Kekal.",
+            sectionLabel = "Dzikir Utama"
+        ),
+        IbadahVerse(
+            id = "th_14",
+            title = "14. Bacaan Tahlil",
+            instruction = "Dibaca 33 kali (atau 100 kali sesuai majelis)",
+            arabic = "لَا إِلٰهَ إِلَّا اللهُ.",
+            latin = "Laa ilaaha illallaah.",
+            translation = "Tiada Tuhan selain Allah.",
+            targetCount = 33,
+            sectionLabel = "Dzikir Utama"
+        ),
+        IbadahVerse(
+            id = "th_15",
+            title = "15. Penutup Kalimat Tauhid",
+            arabic = "لَا إِلٰهَ إِلَّا اللهُ مُحَمَّدٌ رَسُوْلُ اللهِ، صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ.",
+            latin = "Laa ilaaha illallaahu Muhammadur rasuulullaah, shallallaahu 'alaihi wa sallam.",
+            translation = "Tiada Tuhan selain Allah, Nabi Muhammad adalah utusan Allah. Semoga Allah melimpahkan rahmat dan keselamatan kepada beliau.",
+            sectionLabel = "Dzikir Utama"
+        ),
+        IbadahVerse(
+            id = "th_16",
+            title = "16. Sholawat Nabi",
+            instruction = "Dibaca 3 kali",
+            arabic = "اَللّٰهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ، اَللّٰهُمَّ صَلِّ عَلَيْهِ وَسَلِّمْ.",
+            latin = "Allaahumma shalli 'alaa sayyidinaa Muhammad. Allaahumma shalli 'alaihi wa sallim.",
+            translation = "Ya Allah, limpahkanlah rahmat atas junjungan kami Nabi Muhammad. Ya Allah, limpahkanlah rahmat dan keselamatan atasnya.",
+            targetCount = 3,
+            sectionLabel = "Sholawat & Tasbih"
+        ),
+        IbadahVerse(
+            id = "th_17",
+            title = "17. Tasbih",
+            instruction = "Dibaca 33 kali",
+            arabic = "سُبْحَانَ اللهِ وَبِحَمْدِهِ، سُبْحَانَ اللهِ الْعَظِيْمِ.",
+            latin = "Subhaanallaahi wa bihamdihi, subhaanallaahil 'azhiim.",
+            translation = "Maha Suci Allah dengan segala pujian-Nya, Maha Suci Allah Yang Maha Agung.",
+            targetCount = 33,
+            sectionLabel = "Sholawat & Tasbih"
+        ),
+        IbadahVerse(
+            id = "th_18",
+            title = "18. Sholawat Penutup Tahlil",
+            instruction = "Dibaca 3 kali, lalu ditutup dengan Doa Tahlil & Al-Fatihah",
+            arabic = "اَللّٰهُمَّ صَلِّ عَلَى حَبِيْبِكَ سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ وَبَارِكْ وَسَلِّمْ أَجْمَعِيْنَ.",
+            latin = "Allaahumma shalli 'alaa habiibika sayyidinaa Muhammadin wa 'alaa aalihi wa shahbihi wa baarik wa sallim ajma'iin.",
+            translation = "Ya Allah, limpahkanlah rahmat, keberkahan, dan keselamatan kepada kekasih-Mu junjungan kami Nabi Muhammad, serta seluruh keluarga dan sahabat beliau.",
+            targetCount = 3,
+            sectionLabel = "Sholawat & Tasbih"
+        )
+    )
+
+    val tahlilRingkas: List<IbadahVerse> = listOf(
+        tahlilLengkap[0],
+        tahlilLengkap[1],
+        tahlilLengkap[2],
+        tahlilLengkap[10],
+        tahlilLengkap[11],
+        tahlilLengkap[13],
+        tahlilLengkap[14],
+        tahlilLengkap[16],
+        tahlilLengkap[17],
+        doaTahlil[3],
+        doaTahlil[4]
+    )
+}
