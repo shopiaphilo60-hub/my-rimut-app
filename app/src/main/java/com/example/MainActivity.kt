@@ -4,8 +4,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,32 +51,150 @@ class MainActivity : ComponentActivity() {
             val appConfig by app.prefsManager.appConfig.collectAsStateWithLifecycle(
                 initialValue = com.example.data.local.AppConfigPrefs()
             )
-            var firebaseUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-
-            DisposableEffect(Unit) {
-                val listener = FirebaseAuth.AuthStateListener { auth ->
-                    firebaseUser = auth.currentUser
-                }
-                Firebase.auth.addAuthStateListener(listener)
-                onDispose { Firebase.auth.removeAuthStateListener(listener) }
-            }
 
             MyRimutTheme(darkTheme = appConfig.darkMode) {
-                if (firebaseUser == null) {
-                    AuthScreen(
-                        customLogoUri = appConfig.customLogoUri,
-                        onAuthSuccess = { firebaseUser = Firebase.auth.currentUser }
+                if (!app.isFirebaseReady) {
+                    FirebaseConfigMissingScreen(
+                        detail = app.firebaseInitError,
+                        onClose = { finish() }
                     )
                 } else {
-                    val uid = firebaseUser!!.uid
-                    key(uid) {
-                        AuthenticatedCloudGate(
-                            app = app,
-                            firebaseUser = firebaseUser!!,
-                            onSignedOut = { firebaseUser = null }
+                    val authInstance = remember {
+                        runCatching { Firebase.auth }.getOrNull()
+                    }
+                    if (authInstance == null) {
+                        FirebaseConfigMissingScreen(
+                            detail = "Layanan Firebase Auth tidak dapat dimulai di perangkat ini.",
+                            onClose = { finish() }
+                        )
+                    } else {
+                        var firebaseUser by remember { mutableStateOf(authInstance.currentUser) }
+
+                        DisposableEffect(authInstance) {
+                            val listener = FirebaseAuth.AuthStateListener { auth ->
+                                firebaseUser = auth.currentUser
+                            }
+                            authInstance.addAuthStateListener(listener)
+                            onDispose { authInstance.removeAuthStateListener(listener) }
+                        }
+
+                        if (firebaseUser == null) {
+                            AuthScreen(
+                                customLogoUri = appConfig.customLogoUri,
+                                onAuthSuccess = { firebaseUser = authInstance.currentUser }
+                            )
+                        } else {
+                            val uid = firebaseUser!!.uid
+                            key(uid) {
+                                AuthenticatedCloudGate(
+                                    app = app,
+                                    firebaseUser = firebaseUser!!,
+                                    onSignedOut = { firebaseUser = null }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirebaseConfigMissingScreen(
+    detail: String?,
+    onClose: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.size(72.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudOff,
+                        contentDescription = "Konfigurasi Firebase belum tersedia",
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = "Konfigurasi Firebase Belum Aktif",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "APK ini dibangun tanpa konfigurasi Firebase yang lengkap sehingga aplikasi tidak bisa terhubung ke server dan login Google.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Cara memperbaiki:",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "1. Pastikan file app/google-services.json ikut ter-push ke repositori GitHub Anda (atau isi secret GOOGLE_SERVICES_JSON di Settings -> Secrets and variables -> Actions).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "2. Jalankan ulang workflow Build & Release MY RIMUT APK di GitHub Actions.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "3. Unduh dan pasang APK versi terbaru hasil build tersebut.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (!detail.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Detail: $detail",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            Button(
+                onClick = onClose,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 320.dp)
+                    .heightIn(min = 48.dp)
+                    .testTag("firebase_missing_close_button")
+            ) {
+                Text("Tutup Aplikasi")
             }
         }
     }
