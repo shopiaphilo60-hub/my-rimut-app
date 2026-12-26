@@ -16,8 +16,12 @@ android {
     applicationId = "id.riyadlulmuttaqien.myrimut.fjpcgi"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = (project.findProperty("CI_VERSION_CODE") as String?)?.toIntOrNull()
+      ?: System.getenv("CI_VERSION_CODE")?.toIntOrNull()
+      ?: 1
+    versionName = (project.findProperty("CI_VERSION_NAME") as String?)?.takeIf { it.isNotBlank() }
+      ?: System.getenv("CI_VERSION_NAME")?.takeIf { it.isNotBlank() }
+      ?: "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

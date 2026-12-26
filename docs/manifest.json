@@ -1,0 +1,26 @@
+{
+  "name": "MY RIMUT — Riyadlul Muttaqien",
+  "short_name": "MY RIMUT",
+  "description": "Aplikasi resmi Pondok Pesantren Riyadlul Muttaqien untuk Android & iPhone (PWA).",
+  "start_url": "./app/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06281d",
+  "theme_color": "#0d4a36",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

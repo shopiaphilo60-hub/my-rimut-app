@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>MY RIMUT — Riyadlul Muttaqien</title>
+  <meta name="description" content="Aplikasi web progresif MY RIMUT untuk iPhone, iPad, dan Desktop — tersinkron real-time dengan aplikasi Android." />
+  <meta name="theme-color" content="#0d4a36" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MY RIMUT" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="../assets/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app-root" class="app-shell">
+    <div class="boot-screen">
+      <img src="../assets/icons/apple-touch-icon.png" alt="Logo MY RIMUT" class="boot-logo" />
+      <h1 class="brand-title">MY RIMUT</h1>
+      <p class="boot-sub">Menghubungkan ke server pesantren...</p>
+      <div class="spinner"></div>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="drawer-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

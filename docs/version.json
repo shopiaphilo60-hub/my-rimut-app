@@ -3,7 +3,9 @@
   "versionCode": 6,
   "apkDownloadUrl": "https://github.com/shopiaphilo60-hub/my-rimut-app/releases/download/v1.0.5/MY-RIMUT-v1.0.5.apk",
   "webPageUrl": "https://shopiaphilo60-hub.github.io/my-rimut-app/",
+  "webAppUrl": "https://shopiaphilo60-hub.github.io/my-rimut-app/app/",
   "releaseNotes": "Pengembangan dan sinkronisasi MY RIMUT.",
   "publishedDate": "2026-12-24",
-  "isForceUpdate": false
+  "isForceUpdate": false,
+  "isSharedToUsers": false
 }

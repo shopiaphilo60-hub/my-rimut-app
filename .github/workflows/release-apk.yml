@@ -11,18 +11,13 @@ on:
         required: true
         type: string
       version_code:
-        description: 'Kode versi angka lebih besar dari sebelumnya (contoh: 2)'
+        description: 'Kode versi angka lebih besar dari sebelumnya (contoh: 7)'
         required: true
         type: string
       release_notes:
         description: 'Catatan pembaruan untuk pengguna'
         required: false
         default: 'Pembaruan fitur dan peningkatan stabilitas MY RIMUT.'
-        type: string
-      force_update:
-        description: 'Wajibkan pembaruan (true/false)'
-        required: false
-        default: 'false'
         type: string
 
 permissions:
@@ -35,6 +30,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -42,79 +39,152 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Ensure Android SDK Platform & Build Tools
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "build-tools;36.0.0" || true
+          sdkmanager --install "platforms;android-37" || sdkmanager --install "platforms;android-36" || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Resolve version metadata
+      - name: Resolve and validate version metadata
         id: meta
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_RELEASE_NOTES: ${{ inputs.release_notes }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VNAME="${{ inputs.version_name }}"
-            VCODE="${{ inputs.version_code }}"
-            NOTES="${{ inputs.release_notes }}"
-            FORCE="${{ inputs.force_update }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            VNAME="$(echo "$INPUT_VERSION_NAME" | xargs)"
+            VCODE="$(echo "$INPUT_VERSION_CODE" | xargs)"
+            NOTES="$INPUT_RELEASE_NOTES"
           else
-            TAG="${GITHUB_REF_NAME}"
+            TAG="$REF_NAME"
             VNAME="${TAG#v}"
-            VCODE="${{ github.run_number }}"
+            VCODE="$RUN_NUMBER"
             NOTES="Rilis otomatis MY RIMUT ${TAG}"
-            FORCE="false"
+          fi
+
+          if [ -z "$VNAME" ]; then
+            echo "::error::Nama versi tidak boleh kosong."
+            exit 1
+          fi
+          if ! [[ "$VCODE" =~ ^[0-9]+$ ]] || [ "$VCODE" -lt 1 ]; then
+            echo "::error::Kode versi harus berupa angka positif (>= 1). Diterima: '$VCODE'"
+            exit 1
           fi
 
           TODAY=$(date -u +%Y-%m-%d)
+          {
+            echo "version_name=${VNAME}"
+            echo "version_code=${VCODE}"
+            echo "published_date=${TODAY}"
+            echo "apk_name=MY-RIMUT-v${VNAME}.apk"
+            echo "tag_name=v${VNAME}"
+          } >> "$GITHUB_OUTPUT"
 
-          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
-          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
-          echo "release_notes=${NOTES}" >> "$GITHUB_OUTPUT"
-          echo "force_update=${FORCE}" >> "$GITHUB_OUTPUT"
-          echo "published_date=${TODAY}" >> "$GITHUB_OUTPUT"
-          echo "apk_name=MY-RIMUT-v${VNAME}.apk" >> "$GITHUB_OUTPUT"
-          echo "tag_name=v${VNAME}" >> "$GITHUB_OUTPUT"
+          {
+            echo "release_notes<<EOF_NOTES"
+            printf '%s\n' "$NOTES"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Restore signing keystore from secrets
+          echo "Building MY RIMUT v${VNAME} (versionCode=${VCODE})"
+
+      - name: Check Firebase google-services.json
+        shell: bash
+        run: |
+          if [ ! -f "app/google-services.json" ]; then
+            echo "::warning::app/google-services.json tidak ditemukan. Login Google di APK mungkin tidak aktif."
+          else
+            echo "app/google-services.json tersedia."
+          fi
+
+      - name: Restore and verify signing keystore from secrets
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::KEYSTORE_BASE64 belum diatur"
+            echo "::error::Secret KEYSTORE_BASE64 belum diatur di Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::Secret STORE_PASSWORD belum diatur di Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Secret KEY_PASSWORD belum diatur di Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
           printf '%s' "$KEYSTORE_B64" \
-            | sed '/-----BEGIN CERTIFICATE-----/d; /-----END CERTIFICATE-----/d' \
+            | sed '/-----BEGIN/d; /-----END/d' \
             | tr -d '\r\n ' \
             | base64 --decode > my-upload-key.jks
+
+          if [ ! -s my-upload-key.jks ]; then
+            echo "::error::Gagal mendekode KEYSTORE_BASE64 menjadi file keystore."
+            exit 1
+          fi
 
           keytool -list \
             -keystore my-upload-key.jks \
             -storepass "$STORE_PASSWORD" \
-            -alias upload
+            -alias upload > /dev/null
 
-      - name: Build APK
+          echo "Keystore dan alias 'upload' valid."
+
+      - name: Build signed release APK
         shell: bash
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          CI_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          CI_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
         run: |
           ./gradlew :app:assembleRelease \
-            -Pandroid.injected.version.code=${{ steps.meta.outputs.version_code }} \
-            -Pandroid.injected.version.name=${{ steps.meta.outputs.version_name }}
+            --no-configuration-cache \
+            --stacktrace \
+            -PCI_VERSION_CODE="$CI_VERSION_CODE" \
+            -PCI_VERSION_NAME="$CI_VERSION_NAME"
 
-          cp app/build/outputs/apk/release/app-release.apk \
-            "${{ steps.meta.outputs.apk_name }}"
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            APK_SRC="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1 || true)"
+          fi
+          if [ -z "$APK_SRC" ] || [ ! -f "$APK_SRC" ]; then
+            echo "::error::File APK release tidak ditemukan setelah build Gradle selesai."
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
 
-      - name: Update docs/version.json for GitHub Pages
+          cp "$APK_SRC" "$APK_NAME"
+          ls -lh "$APK_NAME"
+
+      - name: Generate version.json metadata
         shell: bash
         env:
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           VERSION_CODE: ${{ steps.meta.outputs.version_code }}
           RELEASE_NOTES: ${{ steps.meta.outputs.release_notes }}
           PUBLISHED_DATE: ${{ steps.meta.outputs.published_date }}
-          FORCE_UPDATE: ${{ steps.meta.outputs.force_update }}
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
           REPO_OWNER: ${{ github.repository_owner }}
@@ -129,19 +199,26 @@ jobs:
           repo_full = os.environ["REPO_FULL"]
           tag_name = os.environ["TAG_NAME"]
           apk_name = os.environ["APK_NAME"]
+          page_base = f"https://{owner}.github.io/{repo_name}/"
 
           data = {
             "versionName": os.environ["VERSION_NAME"],
             "versionCode": int(os.environ["VERSION_CODE"]),
             "apkDownloadUrl": f"https://github.com/{repo_full}/releases/download/{tag_name}/{apk_name}",
-            "webPageUrl": f"https://{owner}.github.io/{repo_name}/",
-            "releaseNotes": os.environ["RELEASE_NOTES"],
+            "webPageUrl": page_base,
+            "webAppUrl": f"{page_base}app/",
+            "releaseNotes": os.environ["RELEASE_NOTES"].strip(),
             "publishedDate": os.environ["PUBLISHED_DATE"],
-            "isForceUpdate": os.environ["FORCE_UPDATE"].lower() == "true"
+            "isForceUpdate": False,
+            "isSharedToUsers": False
           }
 
-          with open("docs/version.json", "w", encoding="utf-8") as f:
+          with open("/tmp/version.json", "w", encoding="utf-8") as f:
               json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          print("Generated /tmp/version.json:")
+          print(json.dumps(data, indent=2, ensure_ascii=False))
           PY
 
       - name: Create or update GitHub Release
@@ -154,18 +231,31 @@ jobs:
           draft: false
           prerelease: false
 
-      - name: Commit updated version.json to main
+      - name: Commit updated docs/version.json to main
         shell: bash
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin main
-          git checkout main
-          git reset --hard origin/main
+          DEFAULT_BRANCH="$(git remote show origin | sed -n '/HEAD branch/s/.*: //p')"
+          DEFAULT_BRANCH="${DEFAULT_BRANCH:-main}"
+
+          git fetch origin "$DEFAULT_BRANCH"
+          git checkout -B "$DEFAULT_BRANCH" "origin/$DEFAULT_BRANCH"
+          mkdir -p docs
+          cp /tmp/version.json docs/version.json
           git add docs/version.json
 
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): update version.json to v${{ steps.meta.outputs.version_name }}"
-            git push origin main
+            git commit -m "chore(release): update version.json to v${VERSION_NAME}"
+            git pull --rebase origin "$DEFAULT_BRANCH" || true
+            git push origin "$DEFAULT_BRANCH" || echo "::warning::Gagal push docs/version.json ke branch ${DEFAULT_BRANCH} (cek izin branch protection)."
+          else
+            echo "docs/version.json sudah sama, tidak ada perubahan baru."
           fi
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f my-upload-key.jks /tmp/version.json
