@@ -549,6 +549,62 @@ fun DashboardScreen(
                                         )
                                     }
                                 }
+                                val childKitab = remember(kitabList, child, childHafalan) {
+                                    val grp = child.kelompokKajian.trim().lowercase()
+                                    val ust = child.ustazPengampuNama.substringBefore(",").trim().lowercase()
+                                    val hIds = childHafalan.map { it.kitabId }.toSet()
+                                    val hNames = childHafalan.map { it.kitabNama.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+                                    kitabList.filter { k ->
+                                        k.id in hIds ||
+                                            k.namaKitab.trim().lowercase() in hNames ||
+                                            (grp.isNotBlank() && k.kelompokKajian.trim().lowercase() == grp) ||
+                                            (ust.isNotBlank() && k.ustazPengampu.lowercase().contains(ust))
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Emerald50,
+                                    modifier = Modifier.fillMaxWidth().clickable { onNavigate(AppRoute.KITAB_KUNING) }
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "Kitab Kajian Anak (${childKitab.size})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Emerald900
+                                            )
+                                            Text(
+                                                "Lihat Semua →",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Emerald700
+                                            )
+                                        }
+                                        if (childKitab.isEmpty()) {
+                                            Text(
+                                                "Belum ada kitab yang ditautkan ke kelompok ${child.kelompokKajian.ifBlank { "anak" }}.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = InkMuted
+                                            )
+                                        } else {
+                                            childKitab.take(3).forEach { ck ->
+                                                val pdfTag = if (ck.sourceUrl.startsWith("https://")) " • PDF" else ""
+                                                Text(
+                                                    "• ${ck.namaKitab} (${ck.bidang})$pdfTag",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Emerald800
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { onNavigate(AppRoute.KIRIMAN_UANG) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                         Text("Kirim Uang Anak", maxLines = 1)

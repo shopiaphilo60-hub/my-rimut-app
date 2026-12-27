@@ -1,7 +1,10 @@
 package com.example.bahtsul.ai
 
 import android.util.Log
+import com.example.bahtsul.data.FourMadzhabAnswer
 import com.example.bahtsul.data.KitabChunk
+import com.example.bahtsul.data.MadzhabAnswer
+import com.example.bahtsul.data.MazhabOption
 import com.example.bahtsul.data.Structured11PartAnswer
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -217,6 +220,177 @@ class BahtsulAiService {
                 .ifBlank { "Analisis Awal AI — Bukan Fatwa dan Bukan Keputusan Resmi Pesantren." },
             modelUsed = modelUsed,
             usedChunks = chunks.take(6)
+        )
+    }
+
+    private fun madzhabSubSchema(label: String) = Schema.obj(
+        description = "Pandangan resmi $label",
+        properties = mapOf(
+            "hukum" to Schema.string("Kesimpulan hukum / pendapat utama dalam $label"),
+            "penjelasan" to Schema.string("Uraian singkat, syarat/qayyid, dan dalil pokok dalam $label"),
+            "referensi" to Schema.array(
+                Schema.string(),
+                "Nama kitab mu'tabarah rujukan $label (JANGAN mengarang nomor halaman/jilid bila tidak ada di SUMBER_TERVERIFIKASI)"
+            )
+        )
+    )
+
+    private val fourMadzhabSchema = Schema.obj(
+        properties = mapOf(
+            "problemSummary" to Schema.string("Ringkasan singkat permasalahan yang ditanyakan"),
+            "fanIlmu" to Schema.string("Fan ilmu utama (mis. Fiqh, Ushul Fiqh, Akidah / Tauhid, Tasawuf & Akhlak)"),
+            "syafiiyah" to madzhabSubSchema("Mazhab Syafi'iyah"),
+            "hanafiyah" to madzhabSubSchema("Mazhab Hanafiyah"),
+            "malikiyah" to madzhabSubSchema("Mazhab Malikiyah"),
+            "hanabilah" to madzhabSubSchema("Mazhab Hanabilah"),
+            "perbandingan" to Schema.string("Perbandingan titik temu dan perbedaan (ikhtilaf) keempat mazhab secara proporsional"),
+            "poinMusyawarah" to Schema.string("Catatan penting / hal yang perlu ditashih lebih lanjut ke mushohih atau kiai"),
+            "sourceStatusNote" to Schema.string("Keterangan jujur sumber jawaban dan penegasan bukan fatwa resmi")
+        )
+    )
+
+    private val fourMadzhabSystemInstruction = """
+        Anda adalah asisten kajian perbandingan empat mazhab (Syafi'iyah, Hanafiyah, Malikiyah, Hanabilah) untuk aplikasi pesantren MY RIMUT berlandaskan Ahlussunnah wal Jama'ah.
+        ATURAN WAJIB & KEJUJURAN:
+        1. Jawab setiap pertanyaan secara langsung dan proporsional menurut MASING-MASING dari 4 mazhab: Syafi'iyah, Hanafiyah, Malikiyah, dan Hanabilah.
+        2. Bila blok SUMBER_TERVERIFIKASI tersedia, utamakan mengutip persis darinya.
+        3. Bila SUMBER_TERVERIFIKASI kosong, Anda tetap WAJIB menjelaskan posisi umum mu'tabarah dari 4 mazhab tersebut beserta NAMA KITAB rujukan utamanya (seperti Fathul Mu'in, Al-Majmu', Al-Hidayah, Badai' ash-Shanai', Al-Mudawwanah, Al-Mughni, dll.), TETAPI DILARANG KERAS mengarang nomor halaman, nomor jilid, atau teks Arab palsu!
+        4. Jangan menyederhanakan perbedaan pendapat ulama sehingga mengubah maksud aslinya.
+        5. Tegaskan secara jelas bahwa hasil ini adalah "Analisis Awal AI — Bukan Fatwa Resmi, wajib ditashih ke kitab asli & mushohih".
+        6. Gunakan Bahasa Indonesia yang jernih, santun, dan ilmiah khas pesantren.
+    """.trimIndent()
+
+    private val primary4MadzhabModel: GenerativeModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = fourMadzhabSchema
+                maxOutputTokens = 8192
+                thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW }
+            },
+            systemInstruction = content { text(fourMadzhabSystemInstruction) }
+        )
+    }
+
+    private val fallback4MadzhabModel: GenerativeModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = fourMadzhabSchema
+                maxOutputTokens = 8192
+                thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.MINIMAL }
+            },
+            systemInstruction = content { text(fourMadzhabSystemInstruction) }
+        )
+    }
+
+    private suspend fun run4MadzhabWithFallback(prompt: String): Pair<String, String> {
+        suspend fun stream(model: GenerativeModel): String {
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) buffer.append(delta)
+            }
+            return buffer.toString()
+        }
+        try {
+            val text = withTimeout(PRIMARY_TIMEOUT_MS) { stream(primary4MadzhabModel) }
+            return text to "gemini-4-hydrogen"
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "4-madzhab primary timed out; falling back to gemini-3.5-flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "4-madzhab primary transient error; falling back to gemini-3.5-flash-lite", e)
+        }
+        val text = withTimeout(FALLBACK_TIMEOUT_MS) { stream(fallback4MadzhabModel) }
+        return text to "gemini-3.5-flash-lite"
+    }
+
+    /**
+     * Generates a direct structured answer from all 4 Sunni madhhabs (Syafi'iyah,
+     * Hanafiyah, Malikiyah, Hanabilah), prioritizing verified Firestore chunks when
+     * available and honestly flagging general AI synthesis when chunks are absent.
+     */
+    suspend fun answerFourMadzhab(
+        question: String,
+        verifiedChunks: List<KitabChunk>,
+        availableCatalogTitles: List<String>
+    ): FourMadzhabAnswer {
+        val grounded = verifiedChunks.isNotEmpty()
+        val sourcesBlock = if (grounded) {
+            verifiedChunks.take(6).mapIndexed { i, c ->
+                """
+                [SUMBER #${i + 1}] ${c.kitabTitle} (${c.mazhab}) Jilid ${c.volume} Hal. ${c.page}
+                Teks Arab: ${c.arabicText}
+                Terjemah: ${c.translationId}
+                """.trimIndent()
+            }.joinToString("\n\n")
+        } else {
+            "(Tidak ada potongan teks terverifikasi tersimpan untuk pertanyaan ini. Sebutkan nama kitab induk mu'tabarah tiap mazhab tanpa mengarang nomor halaman/jilid.)"
+        }
+
+        val catalogHint = if (availableCatalogTitles.isNotEmpty()) {
+            "\nCONTOH KITAB TERDAFTAR DI PUSTAKA APLIKASI:\n" + availableCatalogTitles.take(20).joinToString(", ")
+        } else ""
+
+        val prompt = """
+            PERTANYAAN BAHTSUL MASAIL:
+            ${question.trim()}
+
+            SUMBER_TERVERIFIKASI:
+            $sourcesBlock
+            $catalogHint
+
+            Susun jawaban JSON terstruktur yang menampilkan pendapat resmi dan referensi dari KEEMPAT MAZHAB:
+            Syafi'iyah, Hanafiyah, Malikiyah, dan Hanabilah.
+        """.trimIndent()
+
+        val (jsonString, modelUsed) = run4MadzhabWithFallback(prompt)
+        if (jsonString.isBlank()) {
+            throw IllegalStateException("Model AI mengembalikan respons kosong.")
+        }
+
+        val json = JSONObject(jsonString)
+        fun readMadzhab(key: String, opt: MazhabOption): MadzhabAnswer {
+            val obj = json.optJSONObject(key)
+            val refsArr = obj?.optJSONArray("referensi")
+            val refs = if (refsArr != null) {
+                (0 until refsArr.length()).mapNotNull { refsArr.optString(it).takeIf(String::isNotBlank) }
+            } else emptyList()
+            return MadzhabAnswer(
+                mazhabCode = opt.code,
+                mazhabLabel = opt.label,
+                arabicLabel = opt.arabicLabel,
+                hukum = obj?.optString("hukum").orEmpty().ifBlank { "Perlu penelaahan langsung ke kitab induk ${opt.label}." },
+                penjelasan = obj?.optString("penjelasan").orEmpty(),
+                referensi = refs
+            )
+        }
+
+        val defaultNote = if (grounded) {
+            "Didukung potongan ibarat terverifikasi (${verifiedChunks.size} sumber) — tetap merupakan analisis awal AI, bukan fatwa resmi."
+        } else {
+            "Rujukan umum AI (belum berbasis potongan ibarat terverifikasi). Jangan jadikan fatwa final — wajib ditashih ke kitab asli & mushohih."
+        }
+
+        return FourMadzhabAnswer(
+            problemSummary = json.optString("problemSummary").ifBlank { question.trim() },
+            fanIlmu = json.optString("fanIlmu").ifBlank { "Fiqh" },
+            syafiiyah = readMadzhab("syafiiyah", MazhabOption.SYAFIYYAH),
+            hanafiyah = readMadzhab("hanafiyah", MazhabOption.HANAFIYAH),
+            malikiyah = readMadzhab("malikiyah", MazhabOption.MALIKIYAH),
+            hanabilah = readMadzhab("hanabilah", MazhabOption.HANABILAH),
+            perbandingan = json.optString("perbandingan"),
+            poinMusyawarah = json.optString("poinMusyawarah"),
+            sourceStatusNote = json.optString("sourceStatusNote").ifBlank { defaultNote },
+            isGroundedInVerifiedChunks = grounded,
+            modelUsed = modelUsed,
+            usedChunkCitations = verifiedChunks.take(6).map { "${it.kitabTitle} Jilid ${it.volume} Hal. ${it.page}" }
         )
     }
 }

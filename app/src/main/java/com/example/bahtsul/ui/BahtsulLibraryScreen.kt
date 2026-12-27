@@ -66,7 +66,7 @@ fun BahtsulLibraryScreen(
     val filtered = remember(kitabList, search, fanFilter, statusFilter) {
         val q = search.trim().lowercase()
         kitabList.filter { k ->
-            (fanFilter == "ALL" || k.fanIlmu == fanFilter) &&
+            BahtsulFanIlmu.matchesFan(k.fanIlmu, fanFilter) &&
                 (statusFilter == "ALL" || k.sourceStatus == statusFilter) &&
                 (q.isBlank() ||
                     k.titleLatin.lowercase().contains(q) ||
@@ -74,6 +74,8 @@ fun BahtsulLibraryScreen(
                     k.authorName.lowercase().contains(q))
         }
     }
+    val pdfCount = remember(kitabList) { kitabList.count { it.sourceStatus == KitabSourceStatus.SOURCE_LINKED.code || it.sourceUrl.startsWith("https://") } }
+    val metaCount = remember(kitabList) { kitabList.count { it.sourceStatus == KitabSourceStatus.METADATA_ONLY.code } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -83,9 +85,9 @@ fun BahtsulLibraryScreen(
         item {
             ElevatedCard(shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Perpustakaan Digital Kitab Kuning", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Pustaka Kitab Kuning (12 Fan Ilmu)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Arsitektur katalog skalabel (1.000–5.000+ judul). Status dibedakan jujur antara Metadata, Tautan PDF HTTPS, Teks Diimpor, dan Terverifikasi AI.",
+                        "${kitabList.size} kitab terdaftar ($pdfCount PDF legal • $metaCount metadata resmi). Status dibedakan jujur tanpa tautan palsu.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -101,17 +103,24 @@ fun BahtsulLibraryScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(selected = statusFilter == "ALL", onClick = { statusFilter = "ALL" }, label = { Text("Semua Status") })
-                        KitabSourceStatus.entries.forEach { st ->
-                            FilterChip(selected = statusFilter == st.code, onClick = { statusFilter = st.code }, label = { Text(st.label) })
-                        }
+                        FilterChip(selected = statusFilter == "ALL", onClick = { statusFilter = "ALL" }, label = { Text("Semua (${kitabList.size})") })
+                        FilterChip(
+                            selected = statusFilter == KitabSourceStatus.SOURCE_LINKED.code,
+                            onClick = { statusFilter = KitabSourceStatus.SOURCE_LINKED.code },
+                            label = { Text("PDF Legal ($pdfCount)") }
+                        )
+                        FilterChip(
+                            selected = statusFilter == KitabSourceStatus.METADATA_ONLY.code,
+                            onClick = { statusFilter = KitabSourceStatus.METADATA_ONLY.code },
+                            label = { Text("Metadata Resmi ($metaCount)") }
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(selected = fanFilter == "ALL", onClick = { fanFilter = "ALL" }, label = { Text("Semua Fan") })
-                        BahtsulFanIlmu.all.forEach { f ->
+                        FilterChip(selected = fanFilter == "ALL", onClick = { fanFilter = "ALL" }, label = { Text("12 Fan") })
+                        BahtsulFanIlmu.twelveFan.forEach { f ->
                             FilterChip(selected = fanFilter == f, onClick = { fanFilter = f }, label = { Text(f) })
                         }
                     }
@@ -144,11 +153,11 @@ fun BahtsulLibraryScreen(
                             if (isSeedingCatalog) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Menyinkronkan katalog PDF legal...")
+                                Text("Menyinkronkan katalog 12 fan...")
                             } else {
                                 Icon(Icons.Outlined.LibraryBooks, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Sinkronkan Katalog PDF Legal (${BahtsulLegalCatalogSeeder.verifiedEntries.size} Kitab)")
+                                Text("Sinkronkan Katalog 12 Fan (${BahtsulLegalCatalogSeeder.allCatalogEntries.size} Kitab)")
                             }
                         }
                     }

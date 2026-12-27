@@ -785,4 +785,72 @@ class BahtsulRepository(
         ).await()
         writeAuditLog(actor, "SET_DUAL_USTAZ", "users", targetUid, "isAlsoUstaz=$enabled")
     }
+
+    /**
+     * Strictly private per-account Q&A archive: queries only documents where ownerUid == uid.
+     */
+    fun observePrivateQa(uid: String): Flow<List<PrivateQaEntry>> = flow {
+        val currentUid = auth.currentUser?.uid
+        if (currentUid.isNullOrBlank() || currentUid != uid) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(
+            db.collection("bahtsul_private_qa")
+                .whereEqualTo("ownerUid", currentUid)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(PrivateQaEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.createdAt?.seconds ?: 0L }
+                }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    emit(emptyList())
+                }
+        )
+    }
+
+    suspend fun savePrivateQa(
+        actor: CloudUserProfile,
+        question: String,
+        answer: FourMadzhabAnswer
+    ): Result<String> = runCatching {
+        val uid = auth.currentUser?.uid ?: throw SecurityException("Belum login.")
+        val id = "qa_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}"
+        val payload = hashMapOf(
+            "ownerUid" to uid,
+            "question" to question.trim().take(4000),
+            "fanIlmu" to answer.fanIlmu.take(60),
+            "problemSummary" to answer.problemSummary.take(1500),
+            "syafiiyahHukum" to answer.syafiiyah.hukum.take(1200),
+            "syafiiyahPenjelasan" to answer.syafiiyah.penjelasan.take(3500),
+            "syafiiyahReferensi" to answer.syafiiyah.referensi.take(12),
+            "hanafiyahHukum" to answer.hanafiyah.hukum.take(1200),
+            "hanafiyahPenjelasan" to answer.hanafiyah.penjelasan.take(3500),
+            "hanafiyahReferensi" to answer.hanafiyah.referensi.take(12),
+            "malikiyahHukum" to answer.malikiyah.hukum.take(1200),
+            "malikiyahPenjelasan" to answer.malikiyah.penjelasan.take(3500),
+            "malikiyahReferensi" to answer.malikiyah.referensi.take(12),
+            "hanabilahHukum" to answer.hanabilah.hukum.take(1200),
+            "hanabilahPenjelasan" to answer.hanabilah.penjelasan.take(3500),
+            "hanabilahReferensi" to answer.hanabilah.referensi.take(12),
+            "perbandingan" to answer.perbandingan.take(3500),
+            "poinMusyawarah" to answer.poinMusyawarah.take(2500),
+            "sourceStatusNote" to answer.sourceStatusNote.take(800),
+            "isGroundedInVerifiedChunks" to answer.isGroundedInVerifiedChunks,
+            "modelUsed" to answer.modelUsed.take(80),
+            "createdAtLabel" to nowLabel(),
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection("bahtsul_private_qa").document(id).set(payload).await()
+        id
+    }
+
+    suspend fun deletePrivateQa(qaId: String): Result<Unit> = runCatching {
+        if (qaId.isBlank()) return@runCatching
+        db.collection("bahtsul_private_qa").document(qaId).delete().await()
+    }
 }

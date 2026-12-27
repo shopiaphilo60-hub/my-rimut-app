@@ -963,5 +963,16 @@ service cloud.firestore {
         incoming().count is int && incoming().count >= 0 && incoming().count <= 100000;
       allow delete: if isSuperAdmin() && isValidId(counterId);
     }
+
+    // 12. Strictly private per-account 4-madzhab Q&A archive (never shared across accounts)
+    match /bahtsul_private_qa/{qaId} {
+      allow get: if isSignedIn() && isValidId(qaId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isValidId(qaId) && canAccessBahtsul() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().question is string && incoming().question.size() >= 3 && incoming().question.size() <= 4000;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(qaId) && existing().ownerUid == request.auth.uid;
+    }
   }
 }

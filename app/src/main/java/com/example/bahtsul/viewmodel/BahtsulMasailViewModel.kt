@@ -32,6 +32,15 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
     private val _currentMenu = MutableStateFlow(BahtsulMenu.DASHBOARD)
     val currentMenu: StateFlow<BahtsulMenu> = _currentMenu.asStateFlow()
 
+    private val _simpleTab = MutableStateFlow(BahtsulSimpleTab.TANYA_3D)
+    val simpleTab: StateFlow<BahtsulSimpleTab> = _simpleTab.asStateFlow()
+
+    private val _privateQaList = MutableStateFlow<List<PrivateQaEntry>>(emptyList())
+    val privateQaList: StateFlow<List<PrivateQaEntry>> = _privateQaList.asStateFlow()
+
+    private val _fourMadzhabState = MutableStateFlow<FourMadzhabUiState>(FourMadzhabUiState.Idle)
+    val fourMadzhabState: StateFlow<FourMadzhabUiState> = _fourMadzhabState.asStateFlow()
+
     private val _selectedMazhab = MutableStateFlow(MazhabOption.SYAFIYYAH)
     val selectedMazhab: StateFlow<MazhabOption> = _selectedMazhab.asStateFlow()
 
@@ -85,6 +94,14 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
         _currentMenu.value = menu
     }
 
+    fun selectSimpleTab(tab: BahtsulSimpleTab) {
+        _simpleTab.value = tab
+    }
+
+    fun resetFourMadzhabState() {
+        _fourMadzhabState.value = FourMadzhabUiState.Idle
+    }
+
     fun selectMazhab(mazhab: MazhabOption) {
         _selectedMazhab.value = mazhab
     }
@@ -119,7 +136,7 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
                     if (canSeed && autoSeedAttemptedUid != profile.uid) {
                         autoSeedAttemptedUid = profile.uid
                         val existingChecksums = list.map { it.checksumHash }.toSet()
-                        val hasMissing = BahtsulLegalCatalogSeeder.verifiedEntries.any {
+                        val hasMissing = BahtsulLegalCatalogSeeder.allCatalogEntries.any {
                             BahtsulLegalCatalogSeeder.deterministicChecksum(it) !in existingChecksums
                         }
                         if (hasMissing) {
@@ -127,6 +144,11 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
                         }
                     }
                 }
+            }
+            launch {
+                repo.observePrivateQa(profile.uid)
+                    .catch { Log.w(TAG, "observePrivateQa: ${it.message}") }
+                    .collect { _privateQaList.value = it }
             }
             launch { repo.observeChunks().catch { Log.w(TAG, "observeChunks: ${it.message}") }.collect { _chunks.value = it } }
             launch { repo.observeIngestionJobs().catch { Log.w(TAG, "observeJobs: ${it.message}") }.collect { _ingestionJobs.value = it } }
@@ -278,6 +300,79 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
                 }
                 _aiState.value = AiQueryUiState.Error(friendly)
             }
+        }
+    }
+
+    fun askFourMadzhab(actor: CloudUserProfile, question: String) {
+        val cleanQ = question.trim()
+        if (cleanQ.length < 5) {
+            _fourMadzhabState.value = FourMadzhabUiState.Error("Pertanyaan terlalu singkat (minimal 5 karakter).")
+            return
+        }
+        viewModelScope.launch {
+            _fourMadzhabState.value = FourMadzhabUiState.CheckingQuota
+            try {
+                val quota = repo.checkQuotaBeforeAi(actor.uid, _aiSettings.value)
+                if (!quota.allowed) {
+                    _fourMadzhabState.value = FourMadzhabUiState.QuotaExhausted(quota.reason)
+                    return@launch
+                }
+
+                _fourMadzhabState.value = FourMadzhabUiState.Generating
+                val matchedChunks = _chunks.value
+                    .map { it to scoreChunk(it, cleanQ) }
+                    .filter { (chunk, score) -> score > if (chunk.isVerified) 3 else 1 }
+                    .sortedByDescending { it.second }
+                    .map { it.first }
+                    .take(6)
+
+                val catalogHintTitles = _kitabList.value
+                    .filter { it.sourceStatus == KitabSourceStatus.SOURCE_LINKED.code }
+                    .map { it.titleLatin }
+                    .take(24)
+
+                val answer = aiService.answerFourMadzhab(
+                    question = cleanQ,
+                    verifiedChunks = matchedChunks,
+                    availableCatalogTitles = catalogHintTitles
+                )
+                repo.recordAiUsage(
+                    actor = actor,
+                    mode = "Tanya 4 Madzhab (3D)",
+                    modelUsed = answer.modelUsed,
+                    retrievedChunks = matchedChunks.size,
+                    status = "SUCCESS"
+                )
+                repo.savePrivateQa(actor, cleanQ, answer)
+                    .onFailure { Log.w(TAG, "savePrivateQa failed: ${it.message}") }
+
+                _fourMadzhabState.value = FourMadzhabUiState.Success(cleanQ, answer)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "4-madzhab AI timed out", e)
+                _fourMadzhabState.value = FourMadzhabUiState.Error("Permintaan AI melebihi batas waktu. Silakan coba lagi.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "4-madzhab AI failed", e)
+                repo.recordAiUsage(actor, "Tanya 4 Madzhab (3D)", "error", 0, "ERROR")
+                val msg = e.localizedMessage.orEmpty()
+                val friendly = when {
+                    "app check" in msg.lowercase() || "403" in msg ->
+                        "Akses Firebase AI Logic ditolak App Check (403)."
+                    "quota" in msg.lowercase() || "429" in msg ->
+                        "Batas permintaan gratis Gemini sedang penuh (429). Coba sebentar lagi."
+                    else -> msg.ifBlank { "Terjadi gangguan saat memproses jawaban 4 madzhab." }
+                }
+                _fourMadzhabState.value = FourMadzhabUiState.Error(friendly)
+            }
+        }
+    }
+
+    fun deletePrivateQa(qaId: String) {
+        viewModelScope.launch {
+            repo.deletePrivateQa(qaId)
+                .onSuccess { notify("Riwayat pertanyaan dihapus dari arsip pribadi.") }
+                .onFailure { notify(it.message ?: "Gagal menghapus riwayat.") }
         }
     }
 

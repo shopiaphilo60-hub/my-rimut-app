@@ -80,13 +80,30 @@ fun KitabKuningScreen(vm: MainViewModel) {
     val bidangOptions = listOf("Semua", "Fiqih", "Nahwu", "Sharaf", "Akhlak", "Tauhid", "Tafsir", "Hadis", "Tasawuf", "Ushul Fiqih", "Balaghah")
     val jenisOptions = listOf("Semua", "Dikaji", "Dihafal", "Dikaji & Dihafal")
 
-    val visibleKitab = remember(kitabList, role, uProfile) {
-        if (role == UserRole.USTAZ && uProfile != null) {
-            kitabList.filter {
-                it.kelompokKajian.equals(uProfile.kelompokKajian, ignoreCase = true) ||
-                    it.ustazPengampu.contains(uProfile.namaLengkap.split(",").first(), true)
+    val visibleKitab = remember(kitabList, role, uProfile, santriList, activeWaliIds, hafalanList) {
+        when (role) {
+            UserRole.USTAZ -> if (uProfile != null) {
+                kitabList.filter {
+                    it.kelompokKajian.equals(uProfile.kelompokKajian, ignoreCase = true) ||
+                        it.ustazPengampu.contains(uProfile.namaLengkap.split(",").first(), true)
+                }
+            } else kitabList
+            UserRole.WALI_SANTRI -> {
+                val children = santriList.filter { it.id in activeWaliIds }
+                val childKelompok = children.map { it.kelompokKajian.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+                val childUstaz = children.map { it.ustazPengampuNama.substringBefore(",").trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+                val childHafalan = hafalanList.filter { it.santriId in activeWaliIds }
+                val childKitabIds = childHafalan.map { it.kitabId }.toSet()
+                val childKitabNames = childHafalan.map { it.kitabNama.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+                kitabList.filter { k ->
+                    k.id in childKitabIds ||
+                        k.namaKitab.trim().lowercase() in childKitabNames ||
+                        (k.kelompokKajian.trim().lowercase() in childKelompok && k.kelompokKajian.isNotBlank()) ||
+                        (childUstaz.any { u -> k.ustazPengampu.lowercase().contains(u) })
+                }
             }
-        } else kitabList
+            else -> kitabList
+        }
     }
     val visibleKitabIds = remember(visibleKitab) { visibleKitab.map { it.id }.toSet() }
     val visibleMateri = remember(materiList, role, visibleKitabIds) {
@@ -131,8 +148,16 @@ fun KitabKuningScreen(vm: MainViewModel) {
                         modifier = Modifier.align(Alignment.CenterStart).padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("KURIKULUM UTAMA PESANTREN", style = MaterialTheme.typography.labelSmall, color = Gold200)
-                        Text("Kajian & Hafalan Kitab", style = MaterialTheme.typography.headlineLarge, color = PureWhite)
+                        Text(
+                            if (role == UserRole.WALI_SANTRI) "PANTAUAN BELAJAR ANAK" else "KURIKULUM UTAMA PESANTREN",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Gold200
+                        )
+                        Text(
+                            if (role == UserRole.WALI_SANTRI) "Kitab Kajian Anak" else "Kajian & Hafalan Kitab",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = PureWhite
+                        )
                         val dikajiCount = visibleKitab.count { it.jenisPembelajaran == "Dikaji" || it.jenisPembelajaran == "Dikaji & Dihafal" }
                         val dihafalCount = visibleKitab.count { it.jenisPembelajaran == "Dihafal" || it.jenisPembelajaran == "Dikaji & Dihafal" }
                         Text("$dikajiCount dikaji • $dihafalCount dihafal • ${visibleHafalan.size} setoran santri", style = MaterialTheme.typography.bodySmall, color = Emerald100)
@@ -184,8 +209,12 @@ fun KitabKuningScreen(vm: MainViewModel) {
                     if (filteredKitab.isEmpty()) {
                         item {
                             EmptyStateCard(
-                                "Belum Ada Kitab",
-                                if (canManageKitab) "Tekan Tambah Kitab untuk memasukkan kitab yang dikaji atau dihafal kelompok Anda." else "Belum ada kitab pada filter ini."
+                                if (role == UserRole.WALI_SANTRI) "Belum Ada Kitab Anak Tercatat" else "Belum Ada Kitab",
+                                when {
+                                    role == UserRole.WALI_SANTRI -> "Kitab yang dikaji atau dihafal anak Anda akan muncul di sini setelah ditambahkan oleh Ustaz atau Admin."
+                                    canManageKitab -> "Tekan Tambah Kitab untuk memasukkan kitab yang dikaji atau dihafal kelompok Anda."
+                                    else -> "Belum ada kitab pada filter ini."
+                                }
                             )
                         }
                     } else {

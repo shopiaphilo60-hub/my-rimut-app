@@ -1,15 +1,16 @@
 package com.example.bahtsul.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -19,6 +20,7 @@ import com.example.data.cloud.CloudUserProfile
 import com.example.data.model.RoleAccess
 import com.example.data.model.UserRole
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BahtsulMasailRoot(
     role: UserRole,
@@ -37,7 +39,6 @@ fun BahtsulMasailRoot(
     bahtsulVm: BahtsulMasailViewModel = viewModel()
 ) {
     val allowed = remember(role, profile) { BahtsulAccessPolicy.canAccess(role, profile) }
-    val effectiveRoleLabel = remember(role, profile) { BahtsulAccessPolicy.effectiveRoleLabel(role, profile) }
 
     if (!allowed || profile == null) {
         BahtsulAccessDeniedView(roleLabel = role.label)
@@ -52,160 +53,113 @@ fun BahtsulMasailRoot(
         bahtsulVm.toastMessage.collect { msg -> onNotifyMain(msg) }
     }
 
-    val currentMenu by bahtsulVm.currentMenu.collectAsStateWithLifecycle()
-    val selectedMazhab by bahtsulVm.selectedMazhab.collectAsStateWithLifecycle()
+    val simpleTab by bahtsulVm.simpleTab.collectAsStateWithLifecycle()
     val roomViewMode by bahtsulVm.roomViewMode.collectAsStateWithLifecycle()
     val kitabList by bahtsulVm.kitabList.collectAsStateWithLifecycle()
-    val chunks by bahtsulVm.chunks.collectAsStateWithLifecycle()
     val ingestionJobs by bahtsulVm.ingestionJobs.collectAsStateWithLifecycle()
-    val problems by bahtsulVm.problems.collectAsStateWithLifecycle()
-    val sessions by bahtsulVm.sessions.collectAsStateWithLifecycle()
-    val discussions by bahtsulVm.discussions.collectAsStateWithLifecycle()
-    val decisions by bahtsulVm.decisions.collectAsStateWithLifecycle()
-    val auditLogs by bahtsulVm.auditLogs.collectAsStateWithLifecycle()
+    val privateQaList by bahtsulVm.privateQaList.collectAsStateWithLifecycle()
+    val fourMadzhabState by bahtsulVm.fourMadzhabState.collectAsStateWithLifecycle()
     val aiSettings by bahtsulVm.aiSettings.collectAsStateWithLifecycle()
     val aiUsageLogs by bahtsulVm.aiUsageLogs.collectAsStateWithLifecycle()
-    val aiState by bahtsulVm.aiState.collectAsStateWithLifecycle()
-    val activeSessionId by bahtsulVm.activeSessionId.collectAsStateWithLifecycle()
     val isSeedingCatalog by bahtsulVm.isSeedingCatalog.collectAsStateWithLifecycle()
 
     val canManageLibrary = BahtsulAccessPolicy.canManageLibrary(role)
     val canProposeRef = BahtsulAccessPolicy.canProposeReference(role, profile)
     val canPushToKajian = RoleAccess.canManageKitab(role)
-    val canCreateDraft = BahtsulAccessPolicy.canCreateSessionOrDraft(role, profile)
-    val canRatify = BahtsulAccessPolicy.canRatifyDecision(role)
     val canManageAi = BahtsulAccessPolicy.canManageAiSettings(role)
 
-    BackHandler(enabled = currentMenu != BahtsulMenu.DASHBOARD) {
-        bahtsulVm.selectMenu(BahtsulMenu.DASHBOARD)
+    var showAiSettings by remember { mutableStateOf(false) }
+    var prefillQuestion by remember { mutableStateOf("") }
+
+    BackHandler(enabled = showAiSettings || simpleTab != BahtsulSimpleTab.TANYA_3D) {
+        if (showAiSettings) showAiSettings = false
+        else bahtsulVm.selectSimpleTab(BahtsulSimpleTab.TANYA_3D)
     }
 
-    val visibleMenus = remember(canManageAi) {
-        BahtsulMenu.entries.filter { it != BahtsulMenu.PENGATURAN_AI || canManageAi }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Horizontal 12-menu tab strip for quick one-tap switching
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            visibleMenus.forEach { menu ->
-                FilterChip(
-                    selected = currentMenu == menu,
-                    onClick = { bahtsulVm.selectMenu(menu) },
-                    label = { Text(menu.shortLabel) },
-                    leadingIcon = if (menu == BahtsulMenu.DASHBOARD) {
-                        { Icon(Icons.Outlined.Home, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else null,
-                    modifier = Modifier.testTag("bahtsul_tab_${menu.name.lowercase()}")
+    if (showAiSettings && canManageAi) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { showAiSettings = false }) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
+                }
+                Text(
+                    "Pengaturan AI & Kuota",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            HorizontalDivider()
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                BahtsulAiSettingsScreen(
+                    settings = aiSettings,
+                    usageLogs = aiUsageLogs,
+                    allUsers = allCloudUsers,
+                    canManageAi = canManageAi,
+                    onSaveSettings = { bahtsulVm.updateAiSettings(profile, it) },
+                    onToggleDualUstaz = { uid, enabled -> bahtsulVm.setUserDualUstazFlag(profile, uid, enabled) }
                 )
             }
         }
-        HorizontalDivider()
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PrimaryTabRow(
+                selectedTabIndex = simpleTab.ordinal,
+                modifier = Modifier.weight(1f)
+            ) {
+                BahtsulSimpleTab.entries.forEach { tab ->
+                    Tab(
+                        selected = simpleTab == tab,
+                        onClick = { bahtsulVm.selectSimpleTab(tab) },
+                        text = {
+                            Text(
+                                tab.label,
+                                maxLines = 1,
+                                fontWeight = if (simpleTab == tab) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        modifier = Modifier.testTag("bahtsul_simple_tab_${tab.name.lowercase()}")
+                    )
+                }
+            }
+            if (canManageAi) {
+                IconButton(
+                    onClick = { showAiSettings = true },
+                    modifier = Modifier.testTag("bahtsul_ai_settings_icon")
+                ) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan AI")
+                }
+            }
+        }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (currentMenu) {
-                BahtsulMenu.DASHBOARD -> BahtsulDashboardScreen(
-                    effectiveRoleLabel = effectiveRoleLabel,
+            when (simpleTab) {
+                BahtsulSimpleTab.TANYA_3D -> BahtsulFourMadzhabRoomScreen(
                     kitabList = kitabList,
-                    chunks = chunks,
-                    problems = problems,
-                    sessions = sessions,
-                    decisions = decisions,
-                    aiSettings = aiSettings,
-                    canManageAi = canManageAi,
-                    onSelectMenu = { bahtsulVm.selectMenu(it) }
-                )
-                BahtsulMenu.ROOM_3D -> BahtsulVirtualRoomScreen(
-                    sessions = sessions,
-                    activeSessionId = activeSessionId,
-                    problems = problems,
-                    discussions = discussions,
                     roomViewMode = roomViewMode,
-                    canCreateSession = canCreateDraft,
+                    aiState = fourMadzhabState,
+                    initialQuestion = prefillQuestion,
                     onChangeMode = { bahtsulVm.setRoomViewMode(it) },
-                    onSelectSession = { bahtsulVm.selectSession(it) },
-                    onCreateSession = { title, prob, mazhab -> bahtsulVm.createSession(profile, title, prob, mazhab, "") },
-                    onJoinOrSpeak = { ses, seatRole, speak -> bahtsulVm.joinOrSpeak(profile, ses, seatRole, speak) },
-                    onPostRoomMessage = { ses, text ->
-                        bahtsulVm.postMessage(profile, ses.id, ses.problemId, ses.mazhab, "PENDAPAT", text, null)
-                    }
-                )
-                BahtsulMenu.TANYA_AI -> BahtsulAiQueryScreen(
-                    modeLabel = "Tanya AI Bahtsul Masail",
-                    singleKitabMode = false,
-                    kitabList = kitabList,
-                    chunks = chunks,
-                    aiState = aiState,
-                    defaultMazhab = selectedMazhab,
-                    onAsk = { q, mazhab, _, _ ->
-                        bahtsulVm.askBahtsulAi(profile, q, "Tanya AI Bahtsul Masail", mazhab)
+                    onAskQuestion = { q ->
+                        prefillQuestion = q
+                        bahtsulVm.askFourMadzhab(profile, q)
                     },
-                    onReset = { bahtsulVm.resetAiState() },
-                    onNotify = onNotifyMain,
-                    onSendToForum = { ans ->
-                        bahtsulVm.postMessage(
-                            profile,
-                            activeSessionId,
-                            "",
-                            selectedMazhab.code,
-                            "IBARAT",
-                            "[Analisis Awal AI — Bukan Fatwa]\n${ans.problemSummary}\n\nRumusan Sementara: ${ans.temporaryAnalysis}",
-                            ans.usedChunks.firstOrNull()
-                        )
-                        bahtsulVm.selectMenu(BahtsulMenu.FORUM)
-                    }
-                )
-                BahtsulMenu.TANYA_SATU_KITAB -> BahtsulAiQueryScreen(
-                    modeLabel = "Tanya Satu Kitab",
-                    singleKitabMode = true,
-                    kitabList = kitabList,
-                    chunks = chunks,
-                    aiState = aiState,
-                    defaultMazhab = selectedMazhab,
-                    onAsk = { q, mazhab, kitab, vol ->
-                        bahtsulVm.askBahtsulAi(profile, q, "Tanya Satu Kitab", mazhab, kitab, vol)
+                    onResetState = {
+                        prefillQuestion = ""
+                        bahtsulVm.resetFourMadzhabState()
                     },
-                    onReset = { bahtsulVm.resetAiState() },
-                    onNotify = onNotifyMain,
-                    onSendToForum = { ans ->
-                        bahtsulVm.postMessage(
-                            profile,
-                            activeSessionId,
-                            "",
-                            selectedMazhab.code,
-                            "IBARAT",
-                            "[Kajian Satu Kitab — Analisis Awal AI]\n${ans.problemSummary}\n\n${ans.temporaryAnalysis}",
-                            ans.usedChunks.firstOrNull()
-                        )
-                        bahtsulVm.selectMenu(BahtsulMenu.FORUM)
-                    }
+                    onOpenPustaka = { bahtsulVm.selectSimpleTab(BahtsulSimpleTab.PUSTAKA) }
                 )
-                BahtsulMenu.CARI_IBARAT -> PencarianIbaratScreen(
-                    chunks = chunks,
-                    searchFn = { q, m, f -> bahtsulVm.searchIbarat(q, m, f) },
-                    onNotify = onNotifyMain
-                )
-                BahtsulMenu.EMPAT_MAZHAB -> EmpatMazhabScreen(
-                    selectedMazhab = selectedMazhab,
-                    kitabList = kitabList,
-                    chunks = chunks,
-                    decisions = decisions,
-                    onSelectMazhab = { bahtsulVm.selectMazhab(it) },
-                    onAskAiForMazhab = { m ->
-                        bahtsulVm.selectMazhab(m)
-                        bahtsulVm.selectMenu(BahtsulMenu.TANYA_AI)
-                    },
-                    onOpenForumForMazhab = { m ->
-                        bahtsulVm.selectMazhab(m)
-                        bahtsulVm.selectMenu(BahtsulMenu.FORUM)
-                    }
-                )
-                BahtsulMenu.PERPUSTAKAAN -> BahtsulLibraryScreen(
+
+                BahtsulSimpleTab.PUSTAKA -> BahtsulLibraryScreen(
                     kitabList = kitabList,
                     ingestionJobs = ingestionJobs,
                     canManageLibrary = canManageLibrary,
@@ -220,9 +174,9 @@ fun BahtsulMasailRoot(
                             "ushul fiqh" -> "Ushul Fiqih"
                             "qawaid fiqhiyyah" -> "Fiqih"
                             "akidah / tauhid" -> "Tauhid"
-                            "tafsir" -> "Tafsir"
-                            "hadis", "ulumul hadis" -> "Hadis"
-                            "tasawuf" -> "Tasawuf"
+                            "tafsir", "ulumul qur'an", "tafsir & ulumul qur'an" -> "Tafsir"
+                            "hadis", "ulumul hadis", "hadis & ulumul hadis" -> "Hadis"
+                            "tasawuf", "tasawuf & akhlak" -> "Tasawuf"
                             "akhlak" -> "Akhlak"
                             "nahwu" -> "Nahwu"
                             "sharaf" -> "Sharaf"
@@ -238,44 +192,15 @@ fun BahtsulMasailRoot(
                     },
                     onUpdateStatus = { k, st -> bahtsulVm.updateKitabStatus(profile, k, st) }
                 )
-                BahtsulMenu.FORUM -> BahtsulForumScreen(
-                    discussions = discussions,
-                    chunks = chunks,
-                    selectedMazhab = selectedMazhab,
-                    onPostMessage = { m, t, c, chunk ->
-                        bahtsulVm.postMessage(profile, activeSessionId, "", m, t, c, chunk)
-                    }
-                )
-                BahtsulMenu.PENGAJUAN -> BahtsulProblemsScreen(
-                    problems = problems,
-                    onSubmitProblem = { title, desc, fan, m, urg, ref ->
-                        bahtsulVm.submitProblem(profile, title, desc, fan, m, urg, ref)
-                    }
-                )
-                BahtsulMenu.KEPUTUSAN -> BahtsulDecisionsScreen(
-                    problems = problems,
-                    decisions = decisions,
-                    canCreateDraft = canCreateDraft,
-                    canRatify = canRatify,
-                    onCreateDraft = { p, title, m, conc, refs, notes ->
-                        bahtsulVm.saveDecisionDraft(profile, p, title, m, conc, refs, notes)
+
+                BahtsulSimpleTab.ARSIP -> BahtsulPrivateArchiveScreen(
+                    entries = privateQaList,
+                    onAskAgain = { q ->
+                        prefillQuestion = q
+                        bahtsulVm.selectSimpleTab(BahtsulSimpleTab.TANYA_3D)
+                        bahtsulVm.askFourMadzhab(profile, q)
                     },
-                    onTransition = { d, tgt, note ->
-                        bahtsulVm.transitionDecision(profile, d, tgt, note, canRatify)
-                    }
-                )
-                BahtsulMenu.ARSIP -> BahtsulArchiveScreen(
-                    decisions = decisions,
-                    auditLogs = auditLogs,
-                    onNotify = onNotifyMain
-                )
-                BahtsulMenu.PENGATURAN_AI -> BahtsulAiSettingsScreen(
-                    settings = aiSettings,
-                    usageLogs = aiUsageLogs,
-                    allUsers = allCloudUsers,
-                    canManageAi = canManageAi,
-                    onSaveSettings = { bahtsulVm.updateAiSettings(profile, it) },
-                    onToggleDualUstaz = { uid, enabled -> bahtsulVm.setUserDualUstazFlag(profile, uid, enabled) }
+                    onDelete = { qaId -> bahtsulVm.deletePrivateQa(qaId) }
                 )
             }
         }

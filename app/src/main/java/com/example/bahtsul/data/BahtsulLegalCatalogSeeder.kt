@@ -1218,6 +1218,16 @@ object BahtsulLegalCatalogSeeder {
         notes = notes
     )
 
+    /**
+     * Full 12-fan catalog (>200 entries) combining verified Archive.org legal PDF links
+     * (SOURCE_LINKED) and authoritative classical metadata (METADATA_ONLY).
+     */
+    val allCatalogEntries: List<KitabEntry> by lazy {
+        verifiedEntries +
+            BahtsulExtendedCatalog.extraVerifiedPdfEntries +
+            BahtsulExtendedCatalog.classicMetadataEntries
+    }
+
     suspend fun seedIdempotent(
         repo: BahtsulRepository,
         actor: CloudUserProfile,
@@ -1228,11 +1238,12 @@ object BahtsulLegalCatalogSeeder {
             .filter { it.isNotBlank() }
             .toMutableSet()
 
+        val catalog = allCatalogEntries
         var added = 0
         var skipped = 0
         var failed = 0
 
-        for (entry in verifiedEntries) {
+        for (entry in catalog) {
             val checksum = deterministicChecksum(entry)
             if (checksum in knownChecksums) {
                 skipped++
@@ -1248,14 +1259,14 @@ object BahtsulLegalCatalogSeeder {
             }
         }
 
-        val summary = "Katalog PDF Legal (archive.org): $added kitab baru ditambahkan, $skipped sudah ada" +
+        val summary = "Katalog 12 Fan Ilmu (${catalog.size} kitab): $added baru ditambahkan, $skipped sudah ada" +
             if (failed > 0) ", $failed gagal." else "."
 
         if (added > 0 && (actor.roleCode == "SUPER_ADMIN" || actor.roleCode == "ADMIN")) {
             repo.recordIngestionJob(
                 actor = actor,
                 jobType = "LEGAL_ARCHIVE_SEED",
-                total = verifiedEntries.size,
+                total = catalog.size,
                 succeeded = added,
                 skipped = skipped,
                 failed = failed,
@@ -1264,7 +1275,7 @@ object BahtsulLegalCatalogSeeder {
         }
 
         SeedResult(
-            totalCatalog = verifiedEntries.size,
+            totalCatalog = catalog.size,
             addedCount = added,
             skippedCount = skipped,
             failedCount = failed,

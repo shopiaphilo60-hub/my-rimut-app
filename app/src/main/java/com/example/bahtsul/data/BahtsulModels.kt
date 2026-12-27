@@ -120,6 +120,39 @@ object BahtsulFanIlmu {
         "Mantiq",
         "Tarikh / Siroh"
     )
+
+    /** 12 core pesantren fan ilmu displayed in the Pustaka Kitab filter bar. */
+    val twelveFan: List<String> = listOf(
+        "Fiqh",
+        "Ushul Fiqh",
+        "Qawaid Fiqhiyyah",
+        "Tafsir & Ulumul Qur'an",
+        "Hadis & Ulumul Hadis",
+        "Akidah / Tauhid",
+        "Tasawuf & Akhlak",
+        "Nahwu",
+        "Sharaf",
+        "Balaghah",
+        "Mantiq",
+        "Tarikh / Siroh"
+    )
+
+    fun matchesFan(entryFan: String, filterFan: String): Boolean {
+        if (filterFan == "ALL") return true
+        val norm = entryFan.trim()
+        return when (filterFan) {
+            "Tafsir & Ulumul Qur'an" -> norm == "Tafsir" || norm == "Ulumul Qur'an" || norm == filterFan
+            "Hadis & Ulumul Hadis" -> norm == "Hadis" || norm == "Ulumul Hadis" || norm == filterFan
+            "Tasawuf & Akhlak" -> norm == "Tasawuf" || norm == "Akhlak" || norm == filterFan
+            else -> norm.equals(filterFan, ignoreCase = true)
+        }
+    }
+}
+
+enum class BahtsulSimpleTab(val label: String) {
+    TANYA_3D("Tanya 4 Madzhab"),
+    PUSTAKA("Pustaka Kitab"),
+    ARSIP("Arsip Pribadi")
 }
 
 object BahtsulAccessPolicy {
@@ -385,4 +418,94 @@ sealed interface AiQueryUiState {
 enum class RoomViewMode(val label: String) {
     VIRTUAL_3D("3D Virtual"),
     FALLBACK_2D("2D Ringan")
+}
+
+data class MadzhabAnswer(
+    val mazhabCode: String,
+    val mazhabLabel: String,
+    val arabicLabel: String,
+    val hukum: String,
+    val penjelasan: String,
+    val referensi: List<String>
+)
+
+data class FourMadzhabAnswer(
+    val problemSummary: String,
+    val fanIlmu: String,
+    val syafiiyah: MadzhabAnswer,
+    val hanafiyah: MadzhabAnswer,
+    val malikiyah: MadzhabAnswer,
+    val hanabilah: MadzhabAnswer,
+    val perbandingan: String,
+    val poinMusyawarah: String,
+    val sourceStatusNote: String,
+    val isGroundedInVerifiedChunks: Boolean,
+    val modelUsed: String,
+    val usedChunkCitations: List<String> = emptyList()
+) {
+    fun allFour(): List<MadzhabAnswer> = listOf(syafiiyah, hanafiyah, malikiyah, hanabilah)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class PrivateQaEntry(
+    @DocumentId val id: String = "",
+    val ownerUid: String = "",
+    val question: String = "",
+    val fanIlmu: String = "Fiqh",
+    val problemSummary: String = "",
+    val syafiiyahHukum: String = "",
+    val syafiiyahPenjelasan: String = "",
+    val syafiiyahReferensi: List<String> = emptyList(),
+    val hanafiyahHukum: String = "",
+    val hanafiyahPenjelasan: String = "",
+    val hanafiyahReferensi: List<String> = emptyList(),
+    val malikiyahHukum: String = "",
+    val malikiyahPenjelasan: String = "",
+    val malikiyahReferensi: List<String> = emptyList(),
+    val hanabilahHukum: String = "",
+    val hanabilahPenjelasan: String = "",
+    val hanabilahReferensi: List<String> = emptyList(),
+    val perbandingan: String = "",
+    val poinMusyawarah: String = "",
+    val sourceStatusNote: String = "",
+    val isGroundedInVerifiedChunks: Boolean = false,
+    val modelUsed: String = "",
+    val createdAtLabel: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun toFourMadzhabAnswer(): FourMadzhabAnswer = FourMadzhabAnswer(
+        problemSummary = problemSummary.ifBlank { question },
+        fanIlmu = fanIlmu,
+        syafiiyah = MadzhabAnswer(
+            MazhabOption.SYAFIYYAH.code, MazhabOption.SYAFIYYAH.label, MazhabOption.SYAFIYYAH.arabicLabel,
+            syafiiyahHukum, syafiiyahPenjelasan, syafiiyahReferensi
+        ),
+        hanafiyah = MadzhabAnswer(
+            MazhabOption.HANAFIYAH.code, MazhabOption.HANAFIYAH.label, MazhabOption.HANAFIYAH.arabicLabel,
+            hanafiyahHukum, hanafiyahPenjelasan, hanafiyahReferensi
+        ),
+        malikiyah = MadzhabAnswer(
+            MazhabOption.MALIKIYAH.code, MazhabOption.MALIKIYAH.label, MazhabOption.MALIKIYAH.arabicLabel,
+            malikiyahHukum, malikiyahPenjelasan, malikiyahReferensi
+        ),
+        hanabilah = MadzhabAnswer(
+            MazhabOption.HANABILAH.code, MazhabOption.HANABILAH.label, MazhabOption.HANABILAH.arabicLabel,
+            hanabilahHukum, hanabilahPenjelasan, hanabilahReferensi
+        ),
+        perbandingan = perbandingan,
+        poinMusyawarah = poinMusyawarah,
+        sourceStatusNote = sourceStatusNote,
+        isGroundedInVerifiedChunks = isGroundedInVerifiedChunks,
+        modelUsed = modelUsed
+    )
+}
+
+sealed interface FourMadzhabUiState {
+    data object Idle : FourMadzhabUiState
+    data object CheckingQuota : FourMadzhabUiState
+    data object Generating : FourMadzhabUiState
+    data class QuotaExhausted(val message: String) : FourMadzhabUiState
+    data class Success(val question: String, val answer: FourMadzhabAnswer) : FourMadzhabUiState
+    data class Error(val message: String) : FourMadzhabUiState
 }
