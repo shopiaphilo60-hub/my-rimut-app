@@ -60,4 +60,51 @@ class BahtsulModelsTest {
         assertEquals(h1, h2)
         assertNotEquals(h1, h3)
     }
+
+    @Test
+    fun stripHarakat_removesTashkeelAndKeepsOriginalLetters() {
+        val vocalized = "إِذَا بَلَغَ الْمَاءُ قُلَّتَيْنِ لَمْ يَحْمِلِ الْخَبَثَ"
+        val bare = com.example.bahtsul.data.stripHarakat(vocalized)
+        assertEquals("إذا بلغ الماء قلتين لم يحمل الخبث", bare)
+        assertFalse(bare.contains('\u064E')) // fatha
+        assertFalse(bare.contains('\u0650')) // kasra
+        assertFalse(bare.contains('\u064F')) // damma
+        assertFalse(bare.contains('\u0651')) // shadda
+        assertFalse(bare.contains('\u0652')) // sukun
+    }
+
+    @Test
+    fun ibarohQuote_firestoreRoundTripStripsHarakatAndPreservesFlag() {
+        val original = com.example.bahtsul.data.IbarohQuote(
+            arabicText = "لَا ضَرَرَ وَلَا ضِرَارَ",
+            translationId = "Tidak boleh membahayakan diri sendiri dan orang lain.",
+            kitabSource = "Al-Asybah wan Nazhair",
+            isVerified = false
+        )
+        val map = original.toFirestoreMap()
+        val restored = com.example.bahtsul.data.IbarohQuote.fromFirestoreMap(map)
+        assertNotNull(restored)
+        assertEquals("لا ضرر ولا ضرار", restored!!.arabicText)
+        assertEquals("Al-Asybah wan Nazhair", restored.kitabSource)
+        assertFalse(restored.isVerified)
+    }
+
+    @Test
+    fun privateQaEntry_backwardCompatibleAndFiltersSelectedMazhabs() {
+        val legacy = com.example.bahtsul.data.PrivateQaEntry(
+            id = "old_1",
+            question = "Hukum qunut subuh",
+            selectedMazhabCodes = emptyList()
+        )
+        assertEquals(4, legacy.effectiveMazhabCodes().size)
+        assertEquals(4, legacy.toFourMadzhabAnswer().selectedAnswers().size)
+
+        val scoped = com.example.bahtsul.data.PrivateQaEntry(
+            id = "new_1",
+            question = "Hukum sentuh kulit suami istri",
+            selectedMazhabCodes = listOf("SYAFIYYAH", "HANAFIYAH")
+        )
+        val selected = scoped.toFourMadzhabAnswer().selectedAnswers().map { it.mazhabCode }
+        assertEquals(listOf("SYAFIYYAH", "HANAFIYAH"), selected)
+    }
 }

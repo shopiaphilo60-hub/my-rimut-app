@@ -224,13 +224,23 @@ class BahtsulAiService {
     }
 
     private fun madzhabSubSchema(label: String) = Schema.obj(
-        description = "Pandangan resmi $label",
+        description = "Pandangan resmi $label (isi lengkap jika termasuk dalam MAZHAB_DIPILIH; jika tidak dipilih, isi string kosong dan array kosong)",
         properties = mapOf(
             "hukum" to Schema.string("Kesimpulan hukum / pendapat utama dalam $label"),
             "penjelasan" to Schema.string("Uraian singkat, syarat/qayyid, dan dalil pokok dalam $label"),
+            "ibaroh" to Schema.array(
+                Schema.obj(
+                    properties = mapOf(
+                        "arabicText" to Schema.string("Kutipan ibaroh Arab GUNDUL tanpa harakat/tashkeel dari kitab rujukan $label"),
+                        "translationId" to Schema.string("Terjemahan Bahasa Indonesia yang akurat dari ibaroh tersebut"),
+                        "kitabSource" to Schema.string("Nama kitab rujukan (cantumkan jilid/halaman HANYA jika ada di SUMBER_TERVERIFIKASI)")
+                    )
+                ),
+                "Minimal 1 kutipan ibaroh kitab (teks Arab gundul + terjemahan + nama kitab) jika $label termasuk MAZHAB_DIPILIH"
+            ),
             "referensi" to Schema.array(
                 Schema.string(),
-                "Nama kitab mu'tabarah rujukan $label (JANGAN mengarang nomor halaman/jilid bila tidak ada di SUMBER_TERVERIFIKASI)"
+                "Nama kitab mu'tabarah rujukan pendukung $label (JANGAN mengarang nomor halaman/jilid bila tidak ada di SUMBER_TERVERIFIKASI)"
             )
         )
     )
@@ -243,21 +253,25 @@ class BahtsulAiService {
             "hanafiyah" to madzhabSubSchema("Mazhab Hanafiyah"),
             "malikiyah" to madzhabSubSchema("Mazhab Malikiyah"),
             "hanabilah" to madzhabSubSchema("Mazhab Hanabilah"),
-            "perbandingan" to Schema.string("Perbandingan titik temu dan perbedaan (ikhtilaf) keempat mazhab secara proporsional"),
+            "perbandingan" to Schema.string("Perbandingan titik temu dan perbedaan (ikhtilaf) antar mazhab yang dipilih (kosongkan jika hanya 1 mazhab dipilih)"),
             "poinMusyawarah" to Schema.string("Catatan penting / hal yang perlu ditashih lebih lanjut ke mushohih atau kiai"),
-            "sourceStatusNote" to Schema.string("Keterangan jujur sumber jawaban dan penegasan bukan fatwa resmi")
+            "sourceStatusNote" to Schema.string("Keterangan jujur sumber jawaban, status ibaroh (terverifikasi vs wajib tashih), dan penegasan bukan fatwa resmi")
         )
     )
 
     private val fourMadzhabSystemInstruction = """
-        Anda adalah asisten kajian perbandingan empat mazhab (Syafi'iyah, Hanafiyah, Malikiyah, Hanabilah) untuk aplikasi pesantren MY RIMUT berlandaskan Ahlussunnah wal Jama'ah.
+        Anda adalah asisten kajian perbandingan mazhab (Syafi'iyah, Hanafiyah, Malikiyah, Hanabilah) untuk aplikasi pesantren MY RIMUT berlandaskan Ahlussunnah wal Jama'ah.
         ATURAN WAJIB & KEJUJURAN:
-        1. Jawab setiap pertanyaan secara langsung dan proporsional menurut MASING-MASING dari 4 mazhab: Syafi'iyah, Hanafiyah, Malikiyah, dan Hanabilah.
-        2. Bila blok SUMBER_TERVERIFIKASI tersedia, utamakan mengutip persis darinya.
-        3. Bila SUMBER_TERVERIFIKASI kosong, Anda tetap WAJIB menjelaskan posisi umum mu'tabarah dari 4 mazhab tersebut beserta NAMA KITAB rujukan utamanya (seperti Fathul Mu'in, Al-Majmu', Al-Hidayah, Badai' ash-Shanai', Al-Mudawwanah, Al-Mughni, dll.), TETAPI DILARANG KERAS mengarang nomor halaman, nomor jilid, atau teks Arab palsu!
-        4. Jangan menyederhanakan perbedaan pendapat ulama sehingga mengubah maksud aslinya.
-        5. Tegaskan secara jelas bahwa hasil ini adalah "Analisis Awal AI — Bukan Fatwa Resmi, wajib ditashih ke kitab asli & mushohih".
-        6. Gunakan Bahasa Indonesia yang jernih, santun, dan ilmiah khas pesantren.
+        1. Jawab HANYA mazhab yang tercantum pada blok MAZHAB_DIPILIH (untuk mazhab yang tidak dipilih, isi string kosong "" dan array kosong []).
+        2. Untuk SETIAP mazhab yang dipilih, Anda WAJIB menyertakan minimal 1 item dalam array `ibaroh` — JANGAN hanya menyebutkan judul kitab! Setiap `ibaroh` berisi:
+           - `arabicText`: teks Arab GUNDUL (TANPA harakat/fathah/kasrah/dhammah/sukun/tasydid) dari kitab mu'tabarah terkait.
+           - `translationId`: terjemahan akurat dalam Bahasa Indonesia.
+           - `kitabSource`: nama kitab rujukan (tulis jilid/halaman HANYA bila tersedia di SUMBER_TERVERIFIKASI; DILARANG mengarang nomor halaman/jilid).
+        3. Bila blok SUMBER_TERVERIFIKASI tersedia untuk mazhab tersebut, kutip persis teks darinya (tanpa harakat).
+        4. Bila SUMBER_TERVERIFIKASI kosong, tuliskan ibaroh/redaksi kaidah mu'tabarah yang masyhur sesuai pengetahuan Anda untuk mazhab terkait dengan jujur sebagai "Ibaroh Referensi AI — Wajib Tashih ke kitab asli".
+        5. Jangan menyederhanakan perbedaan pendapat ulama sehingga mengubah maksud aslinya.
+        6. Tegaskan secara jelas bahwa hasil ini adalah "Analisis Awal AI — Bukan Fatwa Resmi, wajib ditashih ke kitab asli & mushohih".
+        7. Gunakan Bahasa Indonesia yang jernih, santun, dan ilmiah khas pesantren.
     """.trimIndent()
 
     private val primary4MadzhabModel: GenerativeModel by lazy {
@@ -312,42 +326,53 @@ class BahtsulAiService {
     }
 
     /**
-     * Generates a direct structured answer from all 4 Sunni madhhabs (Syafi'iyah,
-     * Hanafiyah, Malikiyah, Hanabilah), prioritizing verified Firestore chunks when
-     * available and honestly flagging general AI synthesis when chunks are absent.
+     * Generates a direct structured answer for the chosen Sunni madhhabs (1 to 4)
+     * with bare-Arabic (gundul) ibaroh quotes, Indonesian translations, and kitab sources.
+     * Prioritizes verified Firestore chunks and honestly tags AI-recalled ibaroh as Wajib Tashih.
      */
     suspend fun answerFourMadzhab(
         question: String,
+        selectedMazhabs: List<MazhabOption> = MazhabOption.fourMazhab,
         verifiedChunks: List<KitabChunk>,
         availableCatalogTitles: List<String>
     ): FourMadzhabAnswer {
+        val activeMazhabs = selectedMazhabs
+            .filter { it in MazhabOption.fourMazhab }
+            .distinct()
+            .ifEmpty { MazhabOption.fourMazhab }
+
         val grounded = verifiedChunks.isNotEmpty()
+        val verifiedTitlesLower = verifiedChunks.map { it.kitabTitle.lowercase() }
         val sourcesBlock = if (grounded) {
             verifiedChunks.take(6).mapIndexed { i, c ->
                 """
                 [SUMBER #${i + 1}] ${c.kitabTitle} (${c.mazhab}) Jilid ${c.volume} Hal. ${c.page}
-                Teks Arab: ${c.arabicText}
+                Teks Arab: ${com.example.bahtsul.data.stripHarakat(c.arabicText)}
                 Terjemah: ${c.translationId}
                 """.trimIndent()
             }.joinToString("\n\n")
         } else {
-            "(Tidak ada potongan teks terverifikasi tersimpan untuk pertanyaan ini. Sebutkan nama kitab induk mu'tabarah tiap mazhab tanpa mengarang nomor halaman/jilid.)"
+            "(Tidak ada potongan teks terverifikasi tersimpan untuk pertanyaan ini. Wajib sertakan ibaroh Arab gundul + terjemahan + nama kitab induk mu'tabarah tiap mazhab yang dipilih tanpa mengarang nomor halaman/jilid.)"
         }
 
         val catalogHint = if (availableCatalogTitles.isNotEmpty()) {
             "\nCONTOH KITAB TERDAFTAR DI PUSTAKA APLIKASI:\n" + availableCatalogTitles.take(20).joinToString(", ")
         } else ""
 
+        val selectedLabels = activeMazhabs.joinToString(", ") { "${it.label} (${it.code})" }
         val prompt = """
             PERTANYAAN BAHTSUL MASAIL:
             ${question.trim()}
+
+            MAZHAB_DIPILIH:
+            $selectedLabels
 
             SUMBER_TERVERIFIKASI:
             $sourcesBlock
             $catalogHint
 
-            Susun jawaban JSON terstruktur yang menampilkan pendapat resmi dan referensi dari KEEMPAT MAZHAB:
-            Syafi'iyah, Hanafiyah, Malikiyah, dan Hanabilah.
+            Susun jawaban JSON terstruktur. Isi lengkap HANYA mazhab yang tercantum di MAZHAB_DIPILIH.
+            Pastikan setiap mazhab yang dipilih menyertakan `ibaroh` berisi teks Arab GUNDUL (tanpa harakat), terjemahan Indonesia, dan nama kitab rujukan — jangan hanya nama kitab saja!
         """.trimIndent()
 
         val (jsonString, modelUsed) = run4MadzhabWithFallback(prompt)
@@ -357,25 +382,64 @@ class BahtsulAiService {
 
         val json = JSONObject(jsonString)
         fun readMadzhab(key: String, opt: MazhabOption): MadzhabAnswer {
+            val isRequested = opt in activeMazhabs
+            if (!isRequested) {
+                return MadzhabAnswer(
+                    mazhabCode = opt.code,
+                    mazhabLabel = opt.label,
+                    arabicLabel = opt.arabicLabel,
+                    hukum = "",
+                    penjelasan = "",
+                    referensi = emptyList(),
+                    ibarohList = emptyList()
+                )
+            }
             val obj = json.optJSONObject(key)
             val refsArr = obj?.optJSONArray("referensi")
             val refs = if (refsArr != null) {
                 (0 until refsArr.length()).mapNotNull { refsArr.optString(it).takeIf(String::isNotBlank) }
             } else emptyList()
+
+            val ibarohArr = obj?.optJSONArray("ibaroh")
+            val ibarohItems = mutableListOf<com.example.bahtsul.data.IbarohQuote>()
+            if (ibarohArr != null) {
+                for (idx in 0 until ibarohArr.length()) {
+                    val item = ibarohArr.optJSONObject(idx) ?: continue
+                    val arab = com.example.bahtsul.data.stripHarakat(item.optString("arabicText"))
+                    val tr = item.optString("translationId").trim()
+                    val src = item.optString("kitabSource").trim()
+                    if (arab.isNotBlank() || tr.isNotBlank()) {
+                        val matchesVerified = grounded && (
+                            verifiedChunks.any { it.mazhab == opt.code && it.isVerified } ||
+                                verifiedTitlesLower.any { vt -> vt.isNotBlank() && src.lowercase().contains(vt) }
+                            )
+                        ibarohItems.add(
+                            com.example.bahtsul.data.IbarohQuote(
+                                arabicText = arab,
+                                translationId = tr,
+                                kitabSource = src.ifBlank { refs.firstOrNull().orEmpty() },
+                                isVerified = matchesVerified
+                            )
+                        )
+                    }
+                }
+            }
+
             return MadzhabAnswer(
                 mazhabCode = opt.code,
                 mazhabLabel = opt.label,
                 arabicLabel = opt.arabicLabel,
                 hukum = obj?.optString("hukum").orEmpty().ifBlank { "Perlu penelaahan langsung ke kitab induk ${opt.label}." },
                 penjelasan = obj?.optString("penjelasan").orEmpty(),
-                referensi = refs
+                referensi = refs,
+                ibarohList = ibarohItems
             )
         }
 
         val defaultNote = if (grounded) {
-            "Didukung potongan ibarat terverifikasi (${verifiedChunks.size} sumber) — tetap merupakan analisis awal AI, bukan fatwa resmi."
+            "Didukung potongan ibarat terverifikasi (${verifiedChunks.size} sumber) — tetap analisis awal AI, bukan fatwa resmi."
         } else {
-            "Rujukan umum AI (belum berbasis potongan ibarat terverifikasi). Jangan jadikan fatwa final — wajib ditashih ke kitab asli & mushohih."
+            "Ibaroh Referensi AI — Wajib Tashih (belum bersumber dari potongan teks terindeks). Periksa kembali redaksi asli ke kitab & mushohih."
         }
 
         return FourMadzhabAnswer(
@@ -385,12 +449,13 @@ class BahtsulAiService {
             hanafiyah = readMadzhab("hanafiyah", MazhabOption.HANAFIYAH),
             malikiyah = readMadzhab("malikiyah", MazhabOption.MALIKIYAH),
             hanabilah = readMadzhab("hanabilah", MazhabOption.HANABILAH),
-            perbandingan = json.optString("perbandingan"),
+            perbandingan = if (activeMazhabs.size > 1) json.optString("perbandingan") else "",
             poinMusyawarah = json.optString("poinMusyawarah"),
             sourceStatusNote = json.optString("sourceStatusNote").ifBlank { defaultNote },
             isGroundedInVerifiedChunks = grounded,
             modelUsed = modelUsed,
-            usedChunkCitations = verifiedChunks.take(6).map { "${it.kitabTitle} Jilid ${it.volume} Hal. ${it.page}" }
+            usedChunkCitations = verifiedChunks.take(6).map { "${it.kitabTitle} Jilid ${it.volume} Hal. ${it.page}" },
+            selectedMazhabCodes = activeMazhabs.map { it.code }
         )
     }
 }

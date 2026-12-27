@@ -303,12 +303,27 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun askFourMadzhab(actor: CloudUserProfile, question: String) {
+    fun askFourMadzhab(
+        actor: CloudUserProfile,
+        question: String,
+        selectedMazhabs: List<MazhabOption> = MazhabOption.fourMazhab
+    ) {
         val cleanQ = question.trim()
         if (cleanQ.length < 5) {
             _fourMadzhabState.value = FourMadzhabUiState.Error("Pertanyaan terlalu singkat (minimal 5 karakter).")
             return
         }
+        val activeMazhabs = selectedMazhabs
+            .filter { it in MazhabOption.fourMazhab }
+            .distinct()
+            .ifEmpty { MazhabOption.fourMazhab }
+        val activeCodes = activeMazhabs.map { it.code }.toSet()
+        val usageMode = if (activeMazhabs.size == 4) {
+            "Tanya 4 Madzhab (3D)"
+        } else {
+            "Tanya ${activeMazhabs.joinToString("/") { it.label }}"
+        }
+
         viewModelScope.launch {
             _fourMadzhabState.value = FourMadzhabUiState.CheckingQuota
             try {
@@ -320,6 +335,7 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
 
                 _fourMadzhabState.value = FourMadzhabUiState.Generating
                 val matchedChunks = _chunks.value
+                    .filter { it.mazhab in activeCodes || it.mazhab == MazhabOption.LINTAS_MAZHAB.code }
                     .map { it to scoreChunk(it, cleanQ) }
                     .filter { (chunk, score) -> score > if (chunk.isVerified) 3 else 1 }
                     .sortedByDescending { it.second }
@@ -327,18 +343,22 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
                     .take(6)
 
                 val catalogHintTitles = _kitabList.value
-                    .filter { it.sourceStatus == KitabSourceStatus.SOURCE_LINKED.code }
+                    .filter {
+                        it.sourceStatus == KitabSourceStatus.SOURCE_LINKED.code &&
+                            (it.mazhab in activeCodes || it.mazhab == MazhabOption.LINTAS_MAZHAB.code)
+                    }
                     .map { it.titleLatin }
                     .take(24)
 
                 val answer = aiService.answerFourMadzhab(
                     question = cleanQ,
+                    selectedMazhabs = activeMazhabs,
                     verifiedChunks = matchedChunks,
                     availableCatalogTitles = catalogHintTitles
                 )
                 repo.recordAiUsage(
                     actor = actor,
-                    mode = "Tanya 4 Madzhab (3D)",
+                    mode = usageMode,
                     modelUsed = answer.modelUsed,
                     retrievedChunks = matchedChunks.size,
                     status = "SUCCESS"
@@ -354,7 +374,7 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "4-madzhab AI failed", e)
-                repo.recordAiUsage(actor, "Tanya 4 Madzhab (3D)", "error", 0, "ERROR")
+                repo.recordAiUsage(actor, usageMode, "error", 0, "ERROR")
                 val msg = e.localizedMessage.orEmpty()
                 val friendly = when {
                     "app check" in msg.lowercase() || "403" in msg ->

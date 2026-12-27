@@ -70,6 +70,7 @@ fun BahtsulMasailRoot(
 
     var showAiSettings by remember { mutableStateOf(false) }
     var prefillQuestion by remember { mutableStateOf("") }
+    var prefillMazhabs by remember { mutableStateOf(MazhabOption.fourMazhab.toSet()) }
 
     BackHandler(enabled = showAiSettings || simpleTab != BahtsulSimpleTab.TANYA_3D) {
         if (showAiSettings) showAiSettings = false
@@ -147,16 +148,20 @@ fun BahtsulMasailRoot(
                     roomViewMode = roomViewMode,
                     aiState = fourMadzhabState,
                     initialQuestion = prefillQuestion,
+                    initialMazhabs = prefillMazhabs,
                     onChangeMode = { bahtsulVm.setRoomViewMode(it) },
-                    onAskQuestion = { q ->
+                    onAskQuestion = { q, mazhabs ->
                         prefillQuestion = q
-                        bahtsulVm.askFourMadzhab(profile, q)
+                        prefillMazhabs = mazhabs.toSet()
+                        bahtsulVm.askFourMadzhab(profile, q, mazhabs)
                     },
                     onResetState = {
                         prefillQuestion = ""
+                        prefillMazhabs = MazhabOption.fourMazhab.toSet()
                         bahtsulVm.resetFourMadzhabState()
                     },
-                    onOpenPustaka = { bahtsulVm.selectSimpleTab(BahtsulSimpleTab.PUSTAKA) }
+                    onOpenPustaka = { bahtsulVm.selectSimpleTab(BahtsulSimpleTab.PUSTAKA) },
+                    onCopyFeedback = { msg -> onNotifyMain(msg) }
                 )
 
                 BahtsulSimpleTab.PUSTAKA -> BahtsulLibraryScreen(
@@ -195,12 +200,14 @@ fun BahtsulMasailRoot(
 
                 BahtsulSimpleTab.ARSIP -> BahtsulPrivateArchiveScreen(
                     entries = privateQaList,
-                    onAskAgain = { q ->
+                    onAskAgain = { q, mazhabs ->
                         prefillQuestion = q
+                        prefillMazhabs = mazhabs.toSet()
                         bahtsulVm.selectSimpleTab(BahtsulSimpleTab.TANYA_3D)
-                        bahtsulVm.askFourMadzhab(profile, q)
+                        bahtsulVm.askFourMadzhab(profile, q, mazhabs)
                     },
-                    onDelete = { qaId -> bahtsulVm.deletePrivateQa(qaId) }
+                    onDelete = { qaId -> bahtsulVm.deletePrivateQa(qaId) },
+                    onCopyFeedback = { msg -> onNotifyMain(msg) }
                 )
             }
         }

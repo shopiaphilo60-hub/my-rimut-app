@@ -33,6 +33,19 @@ fun normalizeArabic(input: String): String {
         .lowercase()
 }
 
+/**
+ * Removes Arabic harakat/tashkeel and tatweel while keeping original Arabic
+ * letter forms (hamza, ta marbuta, alif maqsurah) so quotes read naturally
+ * as classical kitab kuning Arab gundul.
+ */
+fun stripHarakat(input: String): String {
+    if (input.isBlank()) return ""
+    return input
+        .replace(Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]"), "")
+        .replace(Regex("[ \\t]+"), " ")
+        .trim()
+}
+
 fun sha256Short(raw: String): String {
     val bytes = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
     return bytes.joinToString("") { "%02x".format(it) }.take(32)
@@ -420,13 +433,43 @@ enum class RoomViewMode(val label: String) {
     FALLBACK_2D("2D Ringan")
 }
 
+data class IbarohQuote(
+    val arabicText: String = "",
+    val translationId: String = "",
+    val kitabSource: String = "",
+    val isVerified: Boolean = false
+) {
+    fun toFirestoreMap(): Map<String, String> = mapOf(
+        "arabicText" to stripHarakat(arabicText).take(2000),
+        "translationId" to translationId.trim().take(2000),
+        "kitabSource" to kitabSource.trim().take(300),
+        "isVerified" to isVerified.toString()
+    )
+
+    companion object {
+        fun fromFirestoreMap(map: Map<String, String>): IbarohQuote? {
+            val arab = stripHarakat(map["arabicText"].orEmpty())
+            val tr = map["translationId"].orEmpty().trim()
+            val src = map["kitabSource"].orEmpty().trim()
+            if (arab.isBlank() && tr.isBlank()) return null
+            return IbarohQuote(
+                arabicText = arab,
+                translationId = tr,
+                kitabSource = src,
+                isVerified = map["isVerified"].equals("true", ignoreCase = true)
+            )
+        }
+    }
+}
+
 data class MadzhabAnswer(
     val mazhabCode: String,
     val mazhabLabel: String,
     val arabicLabel: String,
     val hukum: String,
     val penjelasan: String,
-    val referensi: List<String>
+    val referensi: List<String>,
+    val ibarohList: List<IbarohQuote> = emptyList()
 )
 
 data class FourMadzhabAnswer(
@@ -441,9 +484,18 @@ data class FourMadzhabAnswer(
     val sourceStatusNote: String,
     val isGroundedInVerifiedChunks: Boolean,
     val modelUsed: String,
-    val usedChunkCitations: List<String> = emptyList()
+    val usedChunkCitations: List<String> = emptyList(),
+    val selectedMazhabCodes: List<String> = MazhabOption.fourMazhab.map { it.code }
 ) {
     fun allFour(): List<MadzhabAnswer> = listOf(syafiiyah, hanafiyah, malikiyah, hanabilah)
+
+    fun selectedAnswers(): List<MadzhabAnswer> {
+        val active = selectedMazhabCodes.filter { code ->
+            MazhabOption.fourMazhab.any { it.code == code }
+        }.toSet()
+        if (active.isEmpty()) return allFour()
+        return allFour().filter { it.mazhabCode in active }
+    }
 }
 
 @Keep
@@ -454,18 +506,23 @@ data class PrivateQaEntry(
     val question: String = "",
     val fanIlmu: String = "Fiqh",
     val problemSummary: String = "",
+    val selectedMazhabCodes: List<String> = emptyList(),
     val syafiiyahHukum: String = "",
     val syafiiyahPenjelasan: String = "",
     val syafiiyahReferensi: List<String> = emptyList(),
+    val syafiiyahIbaroh: List<Map<String, String>> = emptyList(),
     val hanafiyahHukum: String = "",
     val hanafiyahPenjelasan: String = "",
     val hanafiyahReferensi: List<String> = emptyList(),
+    val hanafiyahIbaroh: List<Map<String, String>> = emptyList(),
     val malikiyahHukum: String = "",
     val malikiyahPenjelasan: String = "",
     val malikiyahReferensi: List<String> = emptyList(),
+    val malikiyahIbaroh: List<Map<String, String>> = emptyList(),
     val hanabilahHukum: String = "",
     val hanabilahPenjelasan: String = "",
     val hanabilahReferensi: List<String> = emptyList(),
+    val hanabilahIbaroh: List<Map<String, String>> = emptyList(),
     val perbandingan: String = "",
     val poinMusyawarah: String = "",
     val sourceStatusNote: String = "",
@@ -474,30 +531,39 @@ data class PrivateQaEntry(
     val createdAtLabel: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null
 ) {
+    fun effectiveMazhabCodes(): List<String> =
+        selectedMazhabCodes.filter { code -> MazhabOption.fourMazhab.any { it.code == code } }
+            .ifEmpty { MazhabOption.fourMazhab.map { it.code } }
+
     fun toFourMadzhabAnswer(): FourMadzhabAnswer = FourMadzhabAnswer(
         problemSummary = problemSummary.ifBlank { question },
         fanIlmu = fanIlmu,
         syafiiyah = MadzhabAnswer(
             MazhabOption.SYAFIYYAH.code, MazhabOption.SYAFIYYAH.label, MazhabOption.SYAFIYYAH.arabicLabel,
-            syafiiyahHukum, syafiiyahPenjelasan, syafiiyahReferensi
+            syafiiyahHukum, syafiiyahPenjelasan, syafiiyahReferensi,
+            syafiiyahIbaroh.mapNotNull { IbarohQuote.fromFirestoreMap(it) }
         ),
         hanafiyah = MadzhabAnswer(
             MazhabOption.HANAFIYAH.code, MazhabOption.HANAFIYAH.label, MazhabOption.HANAFIYAH.arabicLabel,
-            hanafiyahHukum, hanafiyahPenjelasan, hanafiyahReferensi
+            hanafiyahHukum, hanafiyahPenjelasan, hanafiyahReferensi,
+            hanafiyahIbaroh.mapNotNull { IbarohQuote.fromFirestoreMap(it) }
         ),
         malikiyah = MadzhabAnswer(
             MazhabOption.MALIKIYAH.code, MazhabOption.MALIKIYAH.label, MazhabOption.MALIKIYAH.arabicLabel,
-            malikiyahHukum, malikiyahPenjelasan, malikiyahReferensi
+            malikiyahHukum, malikiyahPenjelasan, malikiyahReferensi,
+            malikiyahIbaroh.mapNotNull { IbarohQuote.fromFirestoreMap(it) }
         ),
         hanabilah = MadzhabAnswer(
             MazhabOption.HANABILAH.code, MazhabOption.HANABILAH.label, MazhabOption.HANABILAH.arabicLabel,
-            hanabilahHukum, hanabilahPenjelasan, hanabilahReferensi
+            hanabilahHukum, hanabilahPenjelasan, hanabilahReferensi,
+            hanabilahIbaroh.mapNotNull { IbarohQuote.fromFirestoreMap(it) }
         ),
         perbandingan = perbandingan,
         poinMusyawarah = poinMusyawarah,
         sourceStatusNote = sourceStatusNote,
         isGroundedInVerifiedChunks = isGroundedInVerifiedChunks,
-        modelUsed = modelUsed
+        modelUsed = modelUsed,
+        selectedMazhabCodes = effectiveMazhabCodes()
     )
 }
 

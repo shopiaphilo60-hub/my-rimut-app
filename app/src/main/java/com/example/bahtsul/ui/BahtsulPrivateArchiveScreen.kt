@@ -14,14 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.bahtsul.data.MazhabOption
 import com.example.bahtsul.data.PrivateQaEntry
 import com.example.ui.theme.*
 
 @Composable
 fun BahtsulPrivateArchiveScreen(
     entries: List<PrivateQaEntry>,
-    onAskAgain: (String) -> Unit,
-    onDelete: (String) -> Unit
+    onAskAgain: (String, List<MazhabOption>) -> Unit,
+    onDelete: (String) -> Unit,
+    onCopyFeedback: (String) -> Unit = {}
 ) {
     var search by remember { mutableStateOf("") }
     var expandedId by remember { mutableStateOf<String?>(null) }
@@ -91,6 +93,13 @@ fun BahtsulPrivateArchiveScreen(
         } else {
             items(filtered, key = { it.id }) { item ->
                 val isExpanded = expandedId == item.id
+                val mazhabOptions = remember(item.selectedMazhabCodes) {
+                    item.effectiveMazhabCodes().map { MazhabOption.fromCode(it) }
+                }
+                val mazhabTag = remember(mazhabOptions) {
+                    if (mazhabOptions.size == 4) "4 Madzhab"
+                    else mazhabOptions.joinToString(" • ") { it.label }
+                }
                 ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -98,7 +107,10 @@ fun BahtsulPrivateArchiveScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            BahtsulBadge(item.fanIlmu, Gold50, Gold700)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                BahtsulBadge(item.fanIlmu, Gold50, Gold700)
+                                BahtsulBadge(mazhabTag, Emerald50, Emerald800)
+                            }
                             Text(
                                 item.createdAtLabel,
                                 style = MaterialTheme.typography.labelSmall,
@@ -125,10 +137,10 @@ fun BahtsulPrivateArchiveScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text(if (isExpanded) "Tutup" else "Lihat 4 Madzhab")
+                                Text(if (isExpanded) "Tutup" else "Lihat ${mazhabOptions.size} Madzhab")
                             }
                             OutlinedButton(
-                                onClick = { onAskAgain(item.question) },
+                                onClick = { onAskAgain(item.question, mazhabOptions) },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("Tanya Lagi")
@@ -142,7 +154,10 @@ fun BahtsulPrivateArchiveScreen(
                         }
                         AnimatedVisibility(visible = isExpanded) {
                             Box(modifier = Modifier.padding(top = 6.dp)) {
-                                FourMadzhabAnswerCards(answer = item.toFourMadzhabAnswer())
+                                FourMadzhabAnswerCards(
+                                    answer = item.toFourMadzhabAnswer(),
+                                    onCopyFeedback = onCopyFeedback
+                                )
                             }
                         }
                     }
