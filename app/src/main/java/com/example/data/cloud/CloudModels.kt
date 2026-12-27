@@ -66,6 +66,9 @@ data class CloudUserProfile(
     @get:com.google.firebase.firestore.PropertyName("isAlsoJamaah")
     @com.google.firebase.firestore.PropertyName("isAlsoJamaah")
     val isAlsoJamaah: Boolean = false,
+    @get:com.google.firebase.firestore.PropertyName("isAlsoUstaz")
+    @com.google.firebase.firestore.PropertyName("isAlsoUstaz")
+    val isAlsoUstaz: Boolean = false,
     val alumniTahunLulus: String = "",
     val alumniAngkatan: String = "",
     val alumniKota: String = "",

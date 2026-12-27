@@ -47,6 +47,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun DashboardScreen(
     vm: MainViewModel,
+    cloudProfile: com.example.data.cloud.CloudUserProfile? = null,
     onNavigate: (AppRoute) -> Unit
 ) {
     val user by vm.currentUser.collectAsStateWithLifecycle()
@@ -816,8 +817,9 @@ fun DashboardScreen(
             SectionHeader("Modul Utama MY RIMUT", "Navigasi cepat ke seluruh layanan pesantren")
         }
         item {
+            val canOpenBahtsul = com.example.bahtsul.data.BahtsulAccessPolicy.canAccess(role, cloudProfile)
             val shortcuts = when (role) {
-                UserRole.WALI_SANTRI -> listOf(
+                UserRole.WALI_SANTRI -> listOfNotNull(
                     QuickShortcut("Kirim Uang", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Penilaian", Icons.Outlined.Grading, Gold600, AppRoute.PENILAIAN),
                     QuickShortcut("Tagihan", Icons.Outlined.ReceiptLong, StatusDanger, AppRoute.KEUANGAN),
@@ -828,13 +830,15 @@ fun DashboardScreen(
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold700, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
                     QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
+                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
                     QuickShortcut("Kajian", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI)
                 )
-                UserRole.ALUMNI -> listOf(
+                UserRole.ALUMNI -> listOfNotNull(
                     QuickShortcut("Kirim Dana", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Alumni", Icons.Outlined.WorkspacePremium, Emerald800, AppRoute.ALUMNI),
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
+                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
                     QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
@@ -843,11 +847,12 @@ fun DashboardScreen(
                     QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN),
                     QuickShortcut("Pengaturan", Icons.Outlined.Settings, Emerald900, AppRoute.PENGATURAN)
                 )
-                UserRole.JAMAAH -> listOf(
+                UserRole.JAMAAH -> listOfNotNull(
                     QuickShortcut("Kirim Dana", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Jama'ah", Icons.Outlined.Diversity3, Emerald800, AppRoute.JAMAAH),
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
+                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
                     QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
@@ -857,6 +862,7 @@ fun DashboardScreen(
                     QuickShortcut("Pengaturan", Icons.Outlined.Settings, Emerald900, AppRoute.PENGATURAN)
                 )
                 else -> listOfNotNull(
+                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald800, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),

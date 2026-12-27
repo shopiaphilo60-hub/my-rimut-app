@@ -163,6 +163,7 @@ enum class AppRoute(val route: String, val label: String) {
     SHOLAWAT("sholawat", "Sholawat"),
     QUOTES("quotes", "Quotes Islami"),
     KAJIAN_ISLAMI("kajian_islami", "Kajian Islami"),
+    BAHTSUL_MASAIL("bahtsul_masail", "Bahtsul Masail AI 3D"),
     KEGIATAN("kegiatan", "Kegiatan"),
     PENGUMUMAN("pengumuman", "Pengumuman"),
     EKSPLORASI_DATA("eksplorasi_data", "Eksplorasi Data"),

@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.bahtsul.data.BahtsulAccessPolicy
+import com.example.bahtsul.ui.BahtsulMasailRoot
+import com.example.data.cloud.CloudUserProfile
 import com.example.data.model.AppRoute
 import com.example.data.model.RoleAccess
 import com.example.data.model.UserRole
@@ -46,7 +49,8 @@ private data class NavMenuItem(
     val section: String
 )
 
-private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
+private fun visibleMenuItems(role: UserRole, cloudProfile: CloudUserProfile? = null): List<NavMenuItem> {
+    val canAccessBahtsul = BahtsulAccessPolicy.canAccess(role, cloudProfile)
     val all = listOf(
         NavMenuItem(AppRoute.DASHBOARD, Icons.Outlined.Dashboard, "Utama"),
         NavMenuItem(AppRoute.SANTRI, Icons.Outlined.Groups, "Pendidikan Pesantren"),
@@ -68,6 +72,7 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
         NavMenuItem(AppRoute.SHOLAWAT, Icons.Outlined.AutoAwesome, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.QUOTES, Icons.Outlined.FormatQuote, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KAJIAN_ISLAMI, Icons.Outlined.AutoStories, "Ibadah & Dakwah"),
+        NavMenuItem(AppRoute.BAHTSUL_MASAIL, Icons.Outlined.ViewInAr, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KEGIATAN, Icons.Outlined.Event, "Sistem & Laporan"),
         NavMenuItem(AppRoute.PENGUMUMAN, Icons.Outlined.Campaign, "Sistem & Laporan"),
         NavMenuItem(AppRoute.EKSPLORASI_DATA, Icons.Outlined.ManageSearch, "Sistem & Laporan"),
@@ -77,20 +82,30 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
     )
 
     if (role == UserRole.ALUMNI) {
-        val allowed = setOf(
-            AppRoute.DASHBOARD, AppRoute.ALUMNI, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-            AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
-            AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
-        )
+        val allowed = buildSet {
+            addAll(
+                listOf(
+                    AppRoute.DASHBOARD, AppRoute.ALUMNI, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
+                    AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
+                    AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
+                )
+            )
+            if (canAccessBahtsul) add(AppRoute.BAHTSUL_MASAIL)
+        }
         return all.filter { it.route in allowed }
     }
 
     if (role == UserRole.JAMAAH) {
-        val allowed = setOf(
-            AppRoute.DASHBOARD, AppRoute.JAMAAH, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-            AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
-            AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
-        )
+        val allowed = buildSet {
+            addAll(
+                listOf(
+                    AppRoute.DASHBOARD, AppRoute.JAMAAH, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
+                    AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
+                    AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
+                )
+            )
+            if (canAccessBahtsul) add(AppRoute.BAHTSUL_MASAIL)
+        }
         return all.filter { it.route in allowed }
     }
 
@@ -107,6 +122,7 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
             AppRoute.JAMAAH -> RoleAccess.canViewJamaah(role)
             AppRoute.PENGGUNA -> RoleAccess.canManageUsers(role) || RoleAccess.canViewAuditLog(role)
             AppRoute.EKSPLORASI_DATA -> RoleAccess.canExploreAllData(role)
+            AppRoute.BAHTSUL_MASAIL -> canAccessBahtsul
             AppRoute.LAPORAN -> role != UserRole.WALI_SANTRI
             else -> true
         }
@@ -115,9 +131,10 @@ private fun visibleMenuItems(role: UserRole): List<NavMenuItem> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
+fun MyRimutRoot(vm: MainViewModel, cloudProfile: CloudUserProfile? = null, onSignOut: () -> Unit = {}) {
     val user by vm.currentUser.collectAsStateWithLifecycle()
     val role by vm.currentRole.collectAsStateWithLifecycle()
+    val allCloudUsers by vm.cloudUsers.collectAsStateWithLifecycle()
     val config by vm.appConfig.collectAsStateWithLifecycle()
     val receiptDialog by vm.receiptDialog.collectAsStateWithLifecycle()
     val updateDialogRelease by vm.updateDialogRelease.collectAsStateWithLifecycle()
@@ -148,7 +165,7 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
     var currentRoute by remember(user?.id) { mutableStateOf(AppRoute.DASHBOARD) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val menuItems = remember(role) { visibleMenuItems(role) }
+    val menuItems = remember(role, cloudProfile) { visibleMenuItems(role, cloudProfile) }
 
     BackHandler(enabled = currentRoute != AppRoute.DASHBOARD || drawerState.isOpen) {
         if (drawerState.isOpen) {
@@ -357,7 +374,7 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                         when (currentRoute) {
-                            AppRoute.DASHBOARD -> DashboardScreen(vm) { currentRoute = it }
+                            AppRoute.DASHBOARD -> DashboardScreen(vm, cloudProfile) { currentRoute = it }
                             AppRoute.SANTRI -> SantriScreen(vm)
                             AppRoute.USTAZ -> UstazScreen(vm)
                             AppRoute.ABSENSI -> AbsensiScreen(vm)
@@ -383,6 +400,12 @@ fun MyRimutRoot(vm: MainViewModel, onSignOut: () -> Unit = {}) {
                             AppRoute.SHOLAWAT -> SholawatScreen(vm)
                             AppRoute.QUOTES -> QuotesScreen(vm)
                             AppRoute.KAJIAN_ISLAMI -> KajianIslamiScreen(vm)
+                            AppRoute.BAHTSUL_MASAIL -> BahtsulMasailRoot(
+                                role = role,
+                                profile = cloudProfile,
+                                allCloudUsers = allCloudUsers,
+                                onNotifyMain = { vm.showMessage(it) }
+                            )
                             AppRoute.KEGIATAN -> KegiatanScreen(vm)
                             AppRoute.PENGUMUMAN -> PengumumanScreen(vm)
                             AppRoute.EKSPLORASI_DATA -> EksplorasiDataScreen(vm)
