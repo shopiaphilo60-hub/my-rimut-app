@@ -404,7 +404,23 @@ fun MyRimutRoot(vm: MainViewModel, cloudProfile: CloudUserProfile? = null, onSig
                                 role = role,
                                 profile = cloudProfile,
                                 allCloudUsers = allCloudUsers,
-                                onNotifyMain = { vm.showMessage(it) }
+                                onNotifyMain = { vm.showMessage(it) },
+                                onPushToKajian = { kitab, bidang, tingkatan, jenis, kelompok, ustaz, jadwal ->
+                                    vm.addKitab(
+                                        nama = kitab.titleLatin,
+                                        pengarang = kitab.authorName,
+                                        bidang = bidang,
+                                        tingkatan = tingkatan,
+                                        ustaz = ustaz,
+                                        kelompok = kelompok,
+                                        jadwal = jadwal,
+                                        jenisPembelajaran = jenis,
+                                        sourceUrl = kitab.sourceUrl,
+                                        judulArab = kitab.titleArabic,
+                                        mazhab = kitab.mazhab,
+                                        syncToBahtsul = false
+                                    )
+                                }
                             )
                             AppRoute.KEGIATAN -> KegiatanScreen(vm)
                             AppRoute.PENGUMUMAN -> PengumumanScreen(vm)

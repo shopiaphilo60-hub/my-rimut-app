@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.bahtsul.data.*
 import com.example.bahtsul.viewmodel.BahtsulMasailViewModel
 import com.example.data.cloud.CloudUserProfile
+import com.example.data.model.RoleAccess
 import com.example.data.model.UserRole
 
 @Composable
@@ -24,6 +25,15 @@ fun BahtsulMasailRoot(
     profile: CloudUserProfile?,
     allCloudUsers: List<CloudUserProfile>,
     onNotifyMain: (String) -> Unit,
+    onPushToKajian: (
+        kitab: KitabEntry,
+        bidang: String,
+        tingkatan: String,
+        jenisPembelajaran: String,
+        kelompok: String,
+        ustaz: String,
+        jadwal: String
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
     bahtsulVm: BahtsulMasailViewModel = viewModel()
 ) {
     val allowed = remember(role, profile) { BahtsulAccessPolicy.canAccess(role, profile) }
@@ -57,9 +67,11 @@ fun BahtsulMasailRoot(
     val aiUsageLogs by bahtsulVm.aiUsageLogs.collectAsStateWithLifecycle()
     val aiState by bahtsulVm.aiState.collectAsStateWithLifecycle()
     val activeSessionId by bahtsulVm.activeSessionId.collectAsStateWithLifecycle()
+    val isSeedingCatalog by bahtsulVm.isSeedingCatalog.collectAsStateWithLifecycle()
 
     val canManageLibrary = BahtsulAccessPolicy.canManageLibrary(role)
     val canProposeRef = BahtsulAccessPolicy.canProposeReference(role, profile)
+    val canPushToKajian = RoleAccess.canManageKitab(role)
     val canCreateDraft = BahtsulAccessPolicy.canCreateSessionOrDraft(role, profile)
     val canRatify = BahtsulAccessPolicy.canRatifyDecision(role)
     val canManageAi = BahtsulAccessPolicy.canManageAiSettings(role)
@@ -198,6 +210,27 @@ fun BahtsulMasailRoot(
                     ingestionJobs = ingestionJobs,
                     canManageLibrary = canManageLibrary,
                     canProposeReference = canProposeRef,
+                    isSeedingCatalog = isSeedingCatalog,
+                    canPushToKajian = canPushToKajian,
+                    defaultUstazName = profile.fullName,
+                    onSyncLegalCatalog = { bahtsulVm.seedLegalCatalog(profile, auto = false) },
+                    onPushToKajian = { kitab, tingkatan, jenis, kelompok, ustaz, jadwal ->
+                        val mappedBidang = when (kitab.fanIlmu.lowercase()) {
+                            "fiqh" -> "Fiqih"
+                            "ushul fiqh" -> "Ushul Fiqih"
+                            "qawaid fiqhiyyah" -> "Fiqih"
+                            "akidah / tauhid" -> "Tauhid"
+                            "tafsir" -> "Tafsir"
+                            "hadis", "ulumul hadis" -> "Hadis"
+                            "tasawuf" -> "Tasawuf"
+                            "akhlak" -> "Akhlak"
+                            "nahwu" -> "Nahwu"
+                            "sharaf" -> "Sharaf"
+                            "balaghah" -> "Balaghah"
+                            else -> "Fiqih"
+                        }
+                        onPushToKajian(kitab, mappedBidang, tingkatan, jenis, kelompok, ustaz, jadwal)
+                    },
                     onAddKitab = { bahtsulVm.addKitab(profile, it) },
                     onImportBatchCsv = { bahtsulVm.importBatchCsv(profile, it) },
                     onAddChunk = { k, vol, page, ch, arab, tr, cb, ca, ver ->

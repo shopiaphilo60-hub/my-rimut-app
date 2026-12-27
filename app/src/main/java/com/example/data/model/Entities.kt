@@ -119,7 +119,10 @@ data class Kitab(
     val kelompokKajian: String,
     val jadwal: String,
     val jenisPembelajaran: String = "Dikaji & Dihafal", // Dikaji / Dihafal / Dikaji & Dihafal
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val sourceUrl: String = "",
+    val judulArab: String = "",
+    val mazhab: String = "SYAFIYYAH"
 )
 
 @Entity(tableName = "materi_kajian")

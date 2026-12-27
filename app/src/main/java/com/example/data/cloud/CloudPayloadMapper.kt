@@ -261,6 +261,9 @@ object CloudPayloadMapper {
             put("jadwal", k.jadwal)
             put("jenisPembelajaran", k.jenisPembelajaran)
             put("isActive", k.isActive)
+            put("sourceUrl", k.sourceUrl)
+            put("judulArab", k.judulArab)
+            put("mazhab", k.mazhab)
         }.toString()
         return CloudOperationalRecord(
             docKey = kitabKey(k),
@@ -289,7 +292,10 @@ object CloudPayloadMapper {
             kelompokKajian = json.optString("kelompokKajian"),
             jadwal = json.optString("jadwal"),
             jenisPembelajaran = json.optString("jenisPembelajaran").ifBlank { "Dikaji & Dihafal" },
-            isActive = json.optBoolean("isActive", true)
+            isActive = json.optBoolean("isActive", true),
+            sourceUrl = json.optString("sourceUrl"),
+            judulArab = json.optString("judulArab"),
+            mazhab = json.optString("mazhab").ifBlank { "SYAFIYYAH" }
         )
     }
 

@@ -27,6 +27,18 @@ fun BahtsulLibraryScreen(
     ingestionJobs: List<IngestionJob>,
     canManageLibrary: Boolean,
     canProposeReference: Boolean,
+    isSeedingCatalog: Boolean = false,
+    canPushToKajian: Boolean = false,
+    defaultUstazName: String = "",
+    onSyncLegalCatalog: () -> Unit = {},
+    onPushToKajian: (
+        kitab: KitabEntry,
+        tingkatan: String,
+        jenisPembelajaran: String,
+        kelompok: String,
+        ustaz: String,
+        jadwal: String
+    ) -> Unit = { _, _, _, _, _, _ -> },
     onAddKitab: (KitabEntry) -> Unit,
     onImportBatchCsv: (String) -> Unit,
     onAddChunk: (
@@ -49,6 +61,7 @@ fun BahtsulLibraryScreen(
     var showAddKitabDialog by remember { mutableStateOf(false) }
     var showCsvDialog by remember { mutableStateOf(false) }
     var chunkTargetKitab by remember { mutableStateOf<KitabEntry?>(null) }
+    var pushTargetKitab by remember { mutableStateOf<KitabEntry?>(null) }
 
     val filtered = remember(kitabList, search, fanFilter, statusFilter) {
         val q = search.trim().lowercase()
@@ -123,6 +136,21 @@ fun BahtsulLibraryScreen(
                                 }
                             }
                         }
+                        FilledTonalButton(
+                            onClick = onSyncLegalCatalog,
+                            enabled = !isSeedingCatalog,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("bahtsul_sync_legal_pdf_btn")
+                        ) {
+                            if (isSeedingCatalog) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Menyinkronkan katalog PDF legal...")
+                            } else {
+                                Icon(Icons.Outlined.LibraryBooks, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Sinkronkan Katalog PDF Legal (${BahtsulLegalCatalogSeeder.verifiedEntries.size} Kitab)")
+                            }
+                        }
                     }
                 }
             }
@@ -145,7 +173,7 @@ fun BahtsulLibraryScreen(
             item {
                 Surface(shape = RoundedCornerShape(16.dp), color = SoftCream, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Belum ada kitab pada filter ini. Tidak ada katalog atau PDF palsu yang disisipkan otomatis — silakan tambah kitab & ibarat yang terverifikasi.",
+                        "Belum ada kitab pada filter ini. Tekan \"Sinkronkan Katalog PDF Legal\" untuk memuat tautan resmi archive.org atau tambahkan kitab secara manual.",
                         style = MaterialTheme.typography.bodySmall,
                         color = InkMuted,
                         modifier = Modifier.padding(16.dp)
@@ -188,6 +216,16 @@ fun BahtsulLibraryScreen(
                                     Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Buka Sumber")
+                                }
+                            }
+                            if (canPushToKajian) {
+                                FilledTonalButton(
+                                    onClick = { pushTargetKitab = k },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("bahtsul_push_kajian_${k.id}")
+                                ) {
+                                    Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Pakai untuk Kajian Santri")
                                 }
                             }
                             if (canProposeReference) {
@@ -247,6 +285,68 @@ fun BahtsulLibraryScreen(
             }
         )
     }
+
+    pushTargetKitab?.let { target ->
+        PushToKajianDialog(
+            kitab = target,
+            defaultUstaz = defaultUstazName,
+            onDismiss = { pushTargetKitab = null },
+            onConfirm = { tingkatan, jenis, kelompok, ustaz, jadwal ->
+                onPushToKajian(target, tingkatan, jenis, kelompok, ustaz, jadwal)
+                pushTargetKitab = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun PushToKajianDialog(
+    kitab: KitabEntry,
+    defaultUstaz: String,
+    onDismiss: () -> Unit,
+    onConfirm: (tingkatan: String, jenis: String, kelompok: String, ustaz: String, jadwal: String) -> Unit
+) {
+    var tingkatan by remember { mutableStateOf("Wustha") }
+    var jenis by remember { mutableStateOf("Dikaji") }
+    var kelompok by remember { mutableStateOf("Halaqoh Riyadlul Muttaqien") }
+    var ustaz by remember { mutableStateOf(defaultUstaz.ifBlank { "Ustaz Pengampu" }) }
+    var jadwal by remember { mutableStateOf("Senin & Kamis, 06:00") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pakai untuk Kajian Santri") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "${kitab.titleLatin}${if (kitab.sourceUrl.startsWith("https://")) " (dengan tautan PDF)" else ""}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Tingkatan:", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Ula", "Wustha", "Ulya").forEach { t ->
+                        FilterChip(selected = tingkatan == t, onClick = { tingkatan = t }, label = { Text(t) })
+                    }
+                }
+                Text("Jenis Pembelajaran:", style = MaterialTheme.typography.labelMedium)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Dikaji", "Dihafal", "Dikaji & Dihafal").forEach { j ->
+                        FilterChip(selected = jenis == j, onClick = { jenis = j }, label = { Text(j) })
+                    }
+                }
+                OutlinedTextField(kelompok, { kelompok = it }, label = { Text("Kelompok Kajian / Kelas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(ustaz, { ustaz = it }, label = { Text("Ustaz Pengampu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(jadwal, { jadwal = it }, label = { Text("Jadwal Kajian") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(tingkatan, jenis, kelompok.trim(), ustaz.trim(), jadwal.trim()) },
+                modifier = Modifier.testTag("confirm_push_kajian_btn")
+            ) { Text("Tambahkan ke Kajian") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
 }
 
 @Composable

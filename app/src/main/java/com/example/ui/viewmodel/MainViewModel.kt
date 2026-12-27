@@ -1290,8 +1290,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ustaz: String,
         kelompok: String,
         jadwal: String,
-        jenisPembelajaran: String = "Dikaji & Dihafal"
+        jenisPembelajaran: String = "Dikaji & Dihafal",
+        sourceUrl: String = "",
+        judulArab: String = "",
+        mazhab: String = "SYAFIYYAH",
+        syncToBahtsul: Boolean = true
     ) = runAction { actor ->
+        val cleanUrl = sourceUrl.trim().takeIf { it.startsWith("https://") }.orEmpty()
         val entity = Kitab(
             namaKitab = nama,
             pengarang = pengarang,
@@ -1300,7 +1305,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ustazPengampu = ustaz,
             kelompokKajian = kelompok,
             jadwal = jadwal,
-            jenisPembelajaran = jenisPembelajaran
+            jenisPembelajaran = jenisPembelajaran,
+            sourceUrl = cleanUrl,
+            judulArab = judulArab.trim(),
+            mazhab = mazhab.ifBlank { "SYAFIYYAH" }
         )
         repo.addKitab(actor, entity).onSuccess {
             val cp = _cloudProfile.value
@@ -1310,6 +1318,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         CloudCollections.KITAB,
                         CloudPayloadMapper.toRecord(entity, cp.uid, actor.fullName)
                     )
+                    if (syncToBahtsul && RoleAccess.canManageKitab(UserRole.fromCode(actor.roleCode))) {
+                        runCatching {
+                            com.example.bahtsul.data.BahtsulRepository(app).syncFromKajianKitab(
+                                actor = cp,
+                                namaKitab = nama,
+                                judulArab = judulArab,
+                                pengarang = pengarang,
+                                bidang = bidang,
+                                mazhab = entity.mazhab,
+                                sourceUrl = cleanUrl
+                            )
+                        }
+                    }
                 }
             }
         }.map { "Kitab $nama ($jenisPembelajaran) ditambahkan & disinkronkan." }

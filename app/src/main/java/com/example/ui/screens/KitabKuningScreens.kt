@@ -20,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +48,7 @@ fun jenisKitabColors(jenis: String): Pair<Color, Color> = when (jenis) {
 
 @Composable
 fun KitabKuningScreen(vm: MainViewModel) {
+    val context = LocalContext.current
     val user by vm.currentUser.collectAsStateWithLifecycle()
     val role by vm.currentRole.collectAsStateWithLifecycle()
     val kitabList by vm.kitabList.collectAsStateWithLifecycle()
@@ -193,22 +197,50 @@ fun KitabKuningScreen(vm: MainViewModel) {
                                         Text(k.namaKitab, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                         StatusPill(k.jenisPembelajaran, jBg, jFg)
                                     }
+                                    if (k.judulArab.isNotBlank()) {
+                                        Text(k.judulArab, fontFamily = ArabicFontFamily, style = MaterialTheme.typography.titleSmall, color = Emerald900)
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         StatusPill(k.bidang, Gold50, Gold700)
                                         Text("Tingkat ${k.tingkatan}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (k.sourceUrl.startsWith("https://")) {
+                                            StatusPill("PDF Legal", Emerald50, Emerald800)
+                                        }
                                     }
                                     Text("Pengarang: ${k.pengarang.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("Pengampu: ${k.ustazPengampu}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     Text("${k.kelompokKajian} • Jadwal: ${k.jadwal}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (canDelete) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                            TextButton(
-                                                onClick = { deleteKitabTarget = k },
-                                                modifier = Modifier.testTag("delete_kitab_${k.id}")
-                                            ) {
-                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = StatusDanger, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("Hapus", color = StatusDanger)
+                                    if (k.sourceUrl.startsWith("https://") || canDelete) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (k.sourceUrl.startsWith("https://")) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        runCatching {
+                                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(k.sourceUrl)))
+                                                        }
+                                                    },
+                                                    modifier = Modifier.heightIn(min = 48.dp).testTag("open_kitab_pdf_${k.id}")
+                                                ) {
+                                                    Icon(Icons.Outlined.OpenInNew, contentDescription = "Buka PDF Legal", modifier = Modifier.size(16.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Buka PDF")
+                                                }
+                                            } else {
+                                                Spacer(Modifier.width(1.dp))
+                                            }
+                                            if (canDelete) {
+                                                TextButton(
+                                                    onClick = { deleteKitabTarget = k },
+                                                    modifier = Modifier.testTag("delete_kitab_${k.id}")
+                                                ) {
+                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = StatusDanger, modifier = Modifier.size(18.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Hapus", color = StatusDanger)
+                                                }
                                             }
                                         }
                                     }
@@ -352,13 +384,16 @@ fun KitabKuningScreen(vm: MainViewModel) {
 
     if (showAddKitab) {
         var nama by remember { mutableStateOf("") }
+        var judulArab by remember { mutableStateOf("") }
         var pengarang by remember { mutableStateOf("") }
         var jenisPembelajaran by remember { mutableStateOf("Dikaji") }
         var bidang by remember { mutableStateOf("Fiqih") }
+        var mazhab by remember { mutableStateOf("SYAFIYYAH") }
         var tingkat by remember { mutableStateOf("Ula") }
         var ustaz by remember { mutableStateOf(uProfile?.namaLengkap ?: user?.fullName ?: "Ust. Abdul Halim, Lc.") }
         var kelompok by remember { mutableStateOf(uProfile?.kelompokKajian ?: "Halaqoh Riyadlul Muttaqien") }
         var jadwal by remember { mutableStateOf("Senin & Kamis, 06:00") }
+        var sourceUrl by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddKitab = false },
             title = { Text("Input Kitab Dikaji / Dihafal") },
@@ -371,10 +406,17 @@ fun KitabKuningScreen(vm: MainViewModel) {
                         }
                     }
                     OutlinedTextField(nama, { nama = it }, label = { Text("Nama Kitab") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(judulArab, { judulArab = it }, label = { Text("Judul Arab (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(pengarang, { pengarang = it }, label = { Text("Pengarang / Muallif") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Bidang Keilmuan:", style = MaterialTheme.typography.labelMedium)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(bidangOptions.drop(1)) { b -> FilterChip(bidang == b, { bidang = b }, label = { Text(b) }) }
+                    }
+                    Text("Mazhab (untuk sinkron Bahtsul Masail):", style = MaterialTheme.typography.labelMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("SYAFIYYAH" to "Syafi'iyah", "HANAFIYAH" to "Hanafiyah", "MALIKIYAH" to "Malikiyah", "HANABILAH" to "Hanabilah", "UMUM" to "Umum")) { (code, label) ->
+                            FilterChip(mazhab == code, { mazhab = code }, label = { Text(label) })
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Ula", "Wustha", "Ulya").forEach { t -> FilterChip(tingkat == t, { tingkat = t }, label = { Text(t) }) }
@@ -382,6 +424,7 @@ fun KitabKuningScreen(vm: MainViewModel) {
                     OutlinedTextField(kelompok, { kelompok = it }, label = { Text("Kelompok Kajian / Kelas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(ustaz, { ustaz = it }, label = { Text("Ustaz Pengampu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(jadwal, { jadwal = it }, label = { Text("Jadwal Kajian / Setoran") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(sourceUrl, { sourceUrl = it }, label = { Text("Tautan PDF Legal HTTPS (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -394,7 +437,11 @@ fun KitabKuningScreen(vm: MainViewModel) {
                         ustaz = ustaz.trim(),
                         kelompok = kelompok.trim(),
                         jadwal = jadwal.trim(),
-                        jenisPembelajaran = jenisPembelajaran
+                        jenisPembelajaran = jenisPembelajaran,
+                        sourceUrl = sourceUrl.trim(),
+                        judulArab = judulArab.trim(),
+                        mazhab = mazhab,
+                        syncToBahtsul = true
                     )
                     showAddKitab = false
                 }, modifier = Modifier.testTag("submit_tambah_kitab")) { Text("Simpan") }

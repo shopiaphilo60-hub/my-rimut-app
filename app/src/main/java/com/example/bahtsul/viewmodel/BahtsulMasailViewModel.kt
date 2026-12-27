@@ -24,6 +24,10 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
 
     private var observersJob: Job? = null
     private var attachedUid: String? = null
+    private var autoSeedAttemptedUid: String? = null
+
+    private val _isSeedingCatalog = MutableStateFlow(false)
+    val isSeedingCatalog: StateFlow<Boolean> = _isSeedingCatalog.asStateFlow()
 
     private val _currentMenu = MutableStateFlow(BahtsulMenu.DASHBOARD)
     val currentMenu: StateFlow<BahtsulMenu> = _currentMenu.asStateFlow()
@@ -108,7 +112,22 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
         attachedUid = profile.uid
         observersJob?.cancel()
         observersJob = viewModelScope.launch {
-            launch { repo.observeKitab().catch { Log.w(TAG, "observeKitab: ${it.message}") }.collect { _kitabList.value = it } }
+            launch {
+                repo.observeKitab().catch { Log.w(TAG, "observeKitab: ${it.message}") }.collect { list ->
+                    _kitabList.value = list
+                    val canSeed = BahtsulAccessPolicy.canProposeReference(role, profile)
+                    if (canSeed && autoSeedAttemptedUid != profile.uid) {
+                        autoSeedAttemptedUid = profile.uid
+                        val existingChecksums = list.map { it.checksumHash }.toSet()
+                        val hasMissing = BahtsulLegalCatalogSeeder.verifiedEntries.any {
+                            BahtsulLegalCatalogSeeder.deterministicChecksum(it) !in existingChecksums
+                        }
+                        if (hasMissing) {
+                            seedLegalCatalog(profile, auto = true)
+                        }
+                    }
+                }
+            }
             launch { repo.observeChunks().catch { Log.w(TAG, "observeChunks: ${it.message}") }.collect { _chunks.value = it } }
             launch { repo.observeIngestionJobs().catch { Log.w(TAG, "observeJobs: ${it.message}") }.collect { _ingestionJobs.value = it } }
             launch { repo.observeProblems().catch { Log.w(TAG, "observeProblems: ${it.message}") }.collect { _problems.value = it } }
@@ -275,6 +294,27 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
             repo.importKitabBatchCsv(actor, csvText, _kitabList.value)
                 .onSuccess { notify(it.summary) }
                 .onFailure { notify(it.message ?: "Gagal impor CSV.") }
+        }
+    }
+
+    fun seedLegalCatalog(actor: CloudUserProfile, auto: Boolean = false) {
+        if (_isSeedingCatalog.value) return
+        viewModelScope.launch {
+            _isSeedingCatalog.value = true
+            try {
+                BahtsulLegalCatalogSeeder.seedIdempotent(repo, actor, _kitabList.value)
+                    .onSuccess { res ->
+                        if (!auto || res.addedCount > 0) {
+                            notify(res.summary)
+                        }
+                    }
+                    .onFailure { err ->
+                        Log.w(TAG, "seedLegalCatalog failed: ${err.message}")
+                        if (!auto) notify(err.message ?: "Gagal menyinkronkan katalog PDF legal.")
+                    }
+            } finally {
+                _isSeedingCatalog.value = false
+            }
         }
     }
 

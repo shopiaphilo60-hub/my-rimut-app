@@ -211,6 +211,125 @@ class BahtsulRepository(
         id
     }
 
+    suspend fun fetchExistingKitabChecksums(): Result<Set<String>> = runCatching {
+        if (auth.currentUser == null) return@runCatching emptySet()
+        val snap = db.collection("bahtsul_kitab").get().await()
+        snap.documents.mapNotNull { it.getString("checksumHash")?.takeIf(String::isNotBlank) }.toSet()
+    }
+
+    suspend fun upsertSeededKitab(
+        actor: CloudUserProfile,
+        docId: String,
+        entry: KitabEntry
+    ): Result<Boolean> = runCatching {
+        val ref = db.collection("bahtsul_kitab").document(docId)
+        val snap = ref.get().await()
+        if (snap.exists()) return@runCatching false
+
+        val cleanUrl = entry.sourceUrl.trim()
+        val safeStatus = if (cleanUrl.startsWith("https://")) {
+            KitabSourceStatus.SOURCE_LINKED.code
+        } else {
+            KitabSourceStatus.METADATA_ONLY.code
+        }
+        val safeMazhab = entry.mazhab.takeIf {
+            it in setOf("SYAFIYYAH", "HANAFIYAH", "MALIKIYAH", "HANABILAH", "LINTAS_MAZHAB", "UMUM")
+        } ?: MazhabOption.SYAFIYYAH.code
+
+        val data = hashMapOf(
+            "titleLatin" to entry.titleLatin.trim().take(200),
+            "titleArabic" to entry.titleArabic.trim().take(240),
+            "authorName" to entry.authorName.trim().take(160),
+            "fanIlmu" to entry.fanIlmu.ifBlank { "Fiqh" }.take(60),
+            "mazhab" to safeMazhab,
+            "publisher" to entry.publisher.trim().take(160),
+            "edition" to entry.edition.trim().take(80),
+            "totalVolumes" to entry.totalVolumes.coerceIn(1, 200),
+            "sourceUrl" to cleanUrl.take(600),
+            "sourceStatus" to safeStatus,
+            "chunkCount" to 0,
+            "checksumHash" to entry.checksumHash.ifBlank { BahtsulLegalCatalogSeeder.deterministicChecksum(entry) },
+            "notes" to entry.notes.trim().take(1000),
+            "addedByUid" to actor.uid,
+            "addedByName" to actor.fullName.ifBlank { actor.email },
+            "verifiedByName" to "",
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        ref.set(data).await()
+        true
+    }
+
+    suspend fun recordIngestionJob(
+        actor: CloudUserProfile,
+        jobType: String,
+        total: Int,
+        succeeded: Int,
+        skipped: Int,
+        failed: Int,
+        summary: String
+    ) {
+        val jobId = "job_${System.currentTimeMillis()}"
+        runCatching {
+            db.collection("bahtsul_ingestion_jobs").document(jobId).set(
+                hashMapOf(
+                    "jobType" to jobType,
+                    "status" to if (failed == 0) "COMPLETED" else "PARTIAL",
+                    "totalItems" to total,
+                    "succeededItems" to succeeded,
+                    "skippedDuplicates" to skipped,
+                    "failedItems" to failed,
+                    "summary" to summary.take(500),
+                    "createdByName" to actor.fullName.ifBlank { actor.email },
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+    }
+
+    suspend fun syncFromKajianKitab(
+        actor: CloudUserProfile,
+        namaKitab: String,
+        judulArab: String,
+        pengarang: String,
+        bidang: String,
+        mazhab: String,
+        sourceUrl: String
+    ): Result<Boolean> = runCatching {
+        val cleanTitle = namaKitab.trim()
+        if (cleanTitle.length < 2) return@runCatching false
+        val fanIlmu = when (bidang.trim().lowercase()) {
+            "fiqih", "fiqh" -> "Fiqh"
+            "ushul fiqih", "ushul fiqh" -> "Ushul Fiqh"
+            "tauhid", "akidah" -> "Akidah / Tauhid"
+            "tafsir" -> "Tafsir"
+            "hadis", "hadits" -> "Hadis"
+            "tasawuf" -> "Tasawuf"
+            "akhlak" -> "Akhlak"
+            "nahwu" -> "Nahwu"
+            "sharaf" -> "Sharaf"
+            "balaghah" -> "Balaghah"
+            else -> "Fiqh"
+        }
+        val cleanUrl = sourceUrl.trim().takeIf { it.startsWith("https://") }.orEmpty()
+        val entry = KitabEntry(
+            titleLatin = cleanTitle,
+            titleArabic = judulArab.trim(),
+            authorName = pengarang.trim(),
+            fanIlmu = fanIlmu,
+            mazhab = mazhab.ifBlank { MazhabOption.SYAFIYYAH.code },
+            publisher = "Kajian Santri MY RIMUT",
+            edition = "Kurikulum Pesantren",
+            totalVolumes = 1,
+            sourceUrl = cleanUrl,
+            sourceStatus = if (cleanUrl.isNotBlank()) KitabSourceStatus.SOURCE_LINKED.code else KitabSourceStatus.METADATA_ONLY.code,
+            notes = "Disinkronkan dari fitur Kajian & Pembelajaran Santri."
+        )
+        val checksum = BahtsulLegalCatalogSeeder.deterministicChecksum(entry)
+        val docId = BahtsulLegalCatalogSeeder.deterministicDocId(entry)
+        upsertSeededKitab(actor, docId, entry.copy(checksumHash = checksum)).getOrDefault(false)
+    }
+
     suspend fun importKitabBatchCsv(
         actor: CloudUserProfile,
         csvText: String,
