@@ -53,6 +53,30 @@ fun BahtsulAiSettingsScreen(
                             modifier = Modifier.padding(12.dp)
                         )
                     }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (com.example.bahtsul.ai.AppCheckDiagnostics.isInstalled) StatusInfoBg else Gold50,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Status App Check Perangkat",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (com.example.bahtsul.ai.AppCheckDiagnostics.isInstalled) StatusInfo else Gold700
+                            )
+                            Text(
+                                com.example.bahtsul.ai.AppCheckDiagnostics.summaryLine(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkDark
+                            )
+                            Text(
+                                "Untuk APK Release GitHub Actions, pastikan SHA-1/SHA-256 keystore rilis & kunci reCAPTCHA Enterprise Android aktif di Firebase Console.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkMuted
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = globalLimit,
                         onValueChange = { globalLimit = it.filter { c -> c.isDigit() } },

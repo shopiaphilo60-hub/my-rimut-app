@@ -376,17 +376,42 @@ fun BahtsulFourMadzhabRoomScreen(
 
             is FourMadzhabUiState.Error -> {
                 item {
+                    val clipboard = LocalClipboardManager.current
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = StatusDangerBg,
+                        border = BorderStroke(1.dp, StatusDanger.copy(alpha = 0.25f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            aiState.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = StatusDanger,
-                            modifier = Modifier.padding(14.dp)
-                        )
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                aiState.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StatusDanger
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.setText(
+                                        AnnotatedString(
+                                            buildString {
+                                                append(aiState.message)
+                                                append("\n")
+                                                append(com.example.bahtsul.ai.AppCheckDiagnostics.summaryLine())
+                                            }
+                                        )
+                                    )
+                                    onCopyFeedback("Detail error disalin.")
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("bahtsul_copy_error_btn")
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Salin Detail Error")
+                            }
+                        }
                     }
                 }
             }
@@ -828,34 +853,34 @@ try {
   c.addEventListener('touchmove', e => { if(!drag) return; angle += (e.touches[0].clientX - lastX) * 0.01; lastX = e.touches[0].clientX; });
   c.addEventListener('touchend', () => drag = false);
   const seats = [
-    { name: "Syafi'iyah", arab: "الشافعية", x: -1.1, z: -0.9, col: "#22C58B", sel: $sy },
-    { name: "Hanafiyah", arab: "الحنفية", x: 1.1, z: -0.9, col: "#E5B95C", sel: $ha },
-    { name: "Malikiyah", arab: "المالكية", x: -1.1, z: 0.9, col: "#60A5FA", sel: $ma },
-    { name: "Hanabilah", arab: "الحنابلة", x: 1.1, z: 0.9, col: "#D1FAE5", sel: $hb }
+    { name: "Syafi'iyah", arab: "الشافعية", x: -1.45, z: -1.15, col: "#22C58B", sel: $sy },
+    { name: "Hanafiyah", arab: "الحنفية", x: 1.45, z: -1.15, col: "#E5B95C", sel: $ha },
+    { name: "Malikiyah", arab: "المالكية", x: -1.45, z: 1.15, col: "#60A5FA", sel: $ma },
+    { name: "Hanabilah", arab: "الحنابلة", x: 1.45, z: 1.15, col: "#D1FAE5", sel: $hb }
   ];
   function proj(x, y, z) {
     const ca = Math.cos(angle), sa = Math.sin(angle);
     const rx = x * ca - z * sa;
-    const rz = x * sa + z * ca + 4.3;
-    const s = Math.min(W, H) * 0.95 / rz;
-    return [W/2 + rx * s, H*0.54 - y * s, s, rz];
+    const rz = x * sa + z * ca + 5.1;
+    const s = Math.min(W, H) * 0.96 / rz;
+    return [W/2 + rx * s, H*0.52 - y * s, s, rz];
   }
   function draw() {
     t += $pulseSpeed;
-    if (!drag) angle += 0.0025;
+    if (!drag) angle += 0.0022;
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#072A20'); g.addColorStop(1, '#0F4C3A');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    const fp = proj(0, -0.35, 0);
-    ctx.beginPath(); ctx.ellipse(fp[0], fp[1], fp[2]*2.05, fp[2]*0.78, 0, 0, Math.PI*2);
+    const fp = proj(0, -0.38, 0);
+    ctx.beginPath(); ctx.ellipse(fp[0], fp[1], fp[2]*2.45, fp[2]*0.86, 0, 0, Math.PI*2);
     ctx.fillStyle = 'rgba(20,108,81,0.55)'; ctx.fill();
     ctx.strokeStyle = 'rgba(229,185,92,0.5)'; ctx.lineWidth = 2; ctx.stroke();
-    const cp = proj(0, 0.05, 0);
-    ctx.beginPath(); ctx.ellipse(cp[0], cp[1], cp[2]*0.65, cp[2]*0.26, 0, 0, Math.PI*2);
+    const cp = proj(0, 0.06, 0);
+    ctx.beginPath(); ctx.ellipse(cp[0], cp[1], cp[2]*0.62, cp[2]*0.24, 0, 0, Math.PI*2);
     ctx.fillStyle = '#E5B95C'; ctx.fill();
-    ctx.fillStyle = '#072A20'; ctx.font = 'bold ' + Math.round(cp[2]*0.16) + 'px sans-serif';
-    ctx.textAlign = 'center'; ctx.fillText('$centerLabel', cp[0], cp[1] + cp[2]*0.06);
-    seats.map(s => ({...s, p: proj(s.x, s.sel ? Math.sin(t + s.x)*0.05 : -0.04, s.z)}))
+    ctx.fillStyle = '#072A20'; ctx.font = 'bold ' + Math.round(cp[2]*0.15) + 'px sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('$centerLabel', cp[0], cp[1] + cp[2]*0.055);
+    seats.map(s => ({...s, p: proj(s.x, s.sel ? Math.sin(t + s.x)*0.045 : -0.05, s.z)}))
       .sort((a,b) => b.p[3] - a.p[3])
       .forEach(s => {
         const [x, y, sc] = s.p;

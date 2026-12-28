@@ -15,6 +15,38 @@ import org.json.JSONObject
 
 object CloudPayloadMapper {
 
+    val PENGUMUMAN_TARGET_OPTIONS: List<String> = listOf(
+        "Wali Santri",
+        "Ustaz",
+        "Alumni",
+        "Jama'ah",
+        "Pengurus"
+    )
+
+    fun parsePengumumanTargets(raw: String): List<String> {
+        val clean = raw.trim()
+        if (clean.isBlank() ||
+            clean.equals("Semua Pengguna", ignoreCase = true) ||
+            clean.lowercase() == "semua" ||
+            clean.lowercase() == "seluruh pengguna"
+        ) return listOf("Semua Pengguna")
+        return clean.split(Regex("[,;|]+"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .ifEmpty { listOf("Semua Pengguna") }
+    }
+
+    fun formatPengumumanTargets(selected: Set<String>, isAll: Boolean): String {
+        if (isAll || selected.isEmpty()) return "Semua Pengguna"
+        val ordered = PENGUMUMAN_TARGET_OPTIONS.filter { opt ->
+            selected.any { it.equals(opt, ignoreCase = true) }
+        }
+        if (ordered.size == PENGUMUMAN_TARGET_OPTIONS.size) return "Semua Pengguna"
+        return if (ordered.isNotEmpty()) ordered.joinToString(", ")
+        else selected.map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(", ").ifBlank { "Semua Pengguna" }
+    }
+
     fun matchesAudience(
         target: String,
         role: UserRole,
@@ -24,36 +56,39 @@ object CloudPayloadMapper {
         santriGroups: Set<String> = emptySet()
     ): Boolean {
         val clean = target.trim().lowercase()
-        if (clean.isBlank() ||
-            clean.contains("semua") ||
-            clean.contains("seluruh") ||
-            clean.contains("umum")
-        ) return true
+        if (clean.isBlank()) return true
+        val tokens = clean.split(Regex("[,;|]+")).map { it.trim() }.filter { it.isNotBlank() }
+        if (tokens.any { it == "semua" || it == "semua pengguna" || it == "seluruh" || it == "seluruh pengguna" || it == "umum" || it.contains("semua pengguna") || it.contains("seluruh") }) {
+            return true
+        }
         if (role == UserRole.SUPER_ADMIN || role == UserRole.ADMIN || role == UserRole.PIMPINAN) {
             return true
         }
-        return when (role) {
-            UserRole.WALI_SANTRI -> {
-                clean.contains("wali") ||
-                    clean.contains("orang tua") ||
-                    clean.contains("santri") ||
-                    (isAlsoAlumni && clean.contains("alumni")) ||
-                    (isAlsoJamaah && (clean.contains("jamaah") || clean.contains("jama'ah"))) ||
-                    santriClasses.any { it.isNotBlank() && clean.contains(it.lowercase()) } ||
-                    santriGroups.any { it.isNotBlank() && clean.contains(it.lowercase()) }
+        return tokens.any { tok ->
+            when (role) {
+                UserRole.WALI_SANTRI -> {
+                    tok.contains("wali") ||
+                        tok.contains("orang tua") ||
+                        tok == "santri" ||
+                        tok == "semua santri" ||
+                        (isAlsoAlumni && tok.contains("alumni")) ||
+                        (isAlsoJamaah && (tok.contains("jamaah") || tok.contains("jama'ah"))) ||
+                        santriClasses.any { it.isNotBlank() && tok.contains(it.lowercase()) } ||
+                        santriGroups.any { it.isNotBlank() && tok.contains(it.lowercase()) }
+                }
+                UserRole.USTAZ -> {
+                    tok.contains("ustaz") ||
+                        tok.contains("ustadz") ||
+                        tok.contains("asatidz") ||
+                        tok.contains("pengajar") ||
+                        tok.contains("pengurus") ||
+                        tok.contains("guru") ||
+                        (tok.contains("santri") && !tok.contains("wali"))
+                }
+                UserRole.ALUMNI -> tok.contains("alumni")
+                UserRole.JAMAAH -> tok.contains("jamaah") || tok.contains("jama'ah") || tok.contains("majelis")
+                else -> true
             }
-            UserRole.USTAZ -> {
-                clean.contains("ustaz") ||
-                    clean.contains("ustadz") ||
-                    clean.contains("asatidz") ||
-                    clean.contains("pengajar") ||
-                    clean.contains("pengurus") ||
-                    clean.contains("guru") ||
-                    clean.contains("santri")
-            }
-            UserRole.ALUMNI -> clean.contains("alumni")
-            UserRole.JAMAAH -> clean.contains("jamaah") || clean.contains("jama'ah") || clean.contains("majelis")
-            else -> true
         }
     }
 

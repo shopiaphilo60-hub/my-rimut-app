@@ -159,11 +159,16 @@ fun KegiatanScreen(vm: MainViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PengumumanScreen(vm: MainViewModel) {
     val role by vm.currentRole.collectAsStateWithLifecycle()
-    val items by vm.pengumumanList.collectAsStateWithLifecycle()
+    val cloudProfile by vm.cloudProfile.collectAsStateWithLifecycle()
+    val allItems by vm.pengumumanList.collectAsStateWithLifecycle()
     val canManage = RoleAccess.canManagePengumuman(role)
+    val items = remember(allItems, role, cloudProfile) {
+        allItems.filter { vm.matchesPengumumanAudience(it.targetPenerima) }
+    }
     var showAdd by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Pengumuman?>(null) }
     val canDelete = RoleAccess.canDeleteData(role)
@@ -173,13 +178,43 @@ fun PengumumanScreen(vm: MainViewModel) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { SectionHeader("Pengumuman Resmi", "Informasi pesantren untuk pengurus, ustaz, dan wali santri") }
+            item {
+                SectionHeader(
+                    "Pengumuman Resmi",
+                    if (canManage) "Atur sasaran ke semua atau 1, 2, 3+ peran sekaligus"
+                    else "Informasi pesantren yang ditujukan untuk Anda"
+                )
+            }
+            if (items.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = SoftCream,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Belum ada pengumuman yang ditujukan untuk peran ${role.label}.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkMuted,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+            }
             items(items, key = { it.id }) { p ->
+                val targetTags = remember(p.targetPenerima) {
+                    com.example.data.cloud.CloudPayloadMapper.parsePengumumanTargets(p.targetPenerima)
+                }
                 ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            StatusPill(p.targetPenerima, Emerald50, Emerald800)
+                        Text(p.judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            targetTags.forEach { tag ->
+                                StatusPill(tag, Emerald50, Emerald800)
+                            }
                         }
                         Text(p.isi, style = MaterialTheme.typography.bodySmall)
                         Text("${Formatters.formatDateId(p.tanggal)} • Oleh ${p.pembuat}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -204,7 +239,7 @@ fun PengumumanScreen(vm: MainViewModel) {
                 onClick = { showAdd = true },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("Buat Pengumuman") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("fab_buat_pengumuman")
             )
         }
     }
@@ -212,26 +247,110 @@ fun PengumumanScreen(vm: MainViewModel) {
     if (showAdd) {
         var judul by remember { mutableStateOf("") }
         var isi by remember { mutableStateOf("") }
-        var target by remember { mutableStateOf("Semua Pengguna") }
+        var isAllSelected by remember { mutableStateOf(true) }
+        var selectedTargets by remember { mutableStateOf(emptySet<String>()) }
+        val targetOptions = com.example.data.cloud.CloudPayloadMapper.PENGUMUMAN_TARGET_OPTIONS
+        val finalTarget = com.example.data.cloud.CloudPayloadMapper.formatPengumumanTargets(selectedTargets, isAllSelected)
+        val submitLabel = if (finalTarget == "Semua Pengguna") "Terbitkan ke Semua" else "Terbitkan (${selectedTargets.size} Target)"
+
         AlertDialog(
             onDismissRequest = { showAdd = false },
             title = { Text("Terbitkan Pengumuman") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(judul, { judul = it }, label = { Text("Judul Pengumuman") })
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(listOf("Semua Pengguna", "Wali Santri", "Ustaz", "Alumni", "Jama'ah", "Pengurus")) { t ->
-                            FilterChip(target == t, { target = t }, label = { Text(t) })
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = judul,
+                        onValueChange = { judul = it },
+                        label = { Text("Judul Pengumuman") },
+                        modifier = Modifier.fillMaxWidth().testTag("pengumuman_judul_input")
+                    )
+                    Text(
+                        "Tujuan Penerima (pilih semua, 1, 2, 3, atau lebih):",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = isAllSelected,
+                            onClick = {
+                                isAllSelected = true
+                                selectedTargets = emptySet()
+                            },
+                            label = { Text("Semua Pengguna") },
+                            leadingIcon = if (isAllSelected) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("pengumuman_target_semua")
+                        )
+                        targetOptions.forEach { t ->
+                            val isChecked = !isAllSelected && t in selectedTargets
+                            FilterChip(
+                                selected = isChecked,
+                                onClick = {
+                                    if (isAllSelected) {
+                                        isAllSelected = false
+                                        selectedTargets = setOf(t)
+                                    } else if (isChecked) {
+                                        val next = selectedTargets - t
+                                        if (next.isEmpty()) {
+                                            isAllSelected = true
+                                            selectedTargets = emptySet()
+                                        } else {
+                                            selectedTargets = next
+                                        }
+                                    } else {
+                                        val next = selectedTargets + t
+                                        if (next.size == targetOptions.size) {
+                                            isAllSelected = true
+                                            selectedTargets = emptySet()
+                                        } else {
+                                            selectedTargets = next
+                                        }
+                                    }
+                                },
+                                label = { Text(t) },
+                                leadingIcon = if (isChecked) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                } else null,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("pengumuman_target_${t.lowercase().replace(" ", "_").replace("'", "")}")
+                            )
                         }
                     }
-                    OutlinedTextField(isi, { isi = it }, label = { Text("Isi Pengumuman") }, minLines = 3)
+                    Surface(shape = RoundedCornerShape(10.dp), color = Emerald50, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Penerima terpilih: $finalTarget",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Emerald900,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = isi,
+                        onValueChange = { isi = it },
+                        label = { Text("Isi Pengumuman") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth().testTag("pengumuman_isi_input")
+                    )
                 }
             },
             confirmButton = {
-                Button(enabled = judul.isNotBlank() && isi.isNotBlank(), onClick = {
-                    vm.addPengumuman(judul, isi, target)
-                    showAdd = false
-                }) { Text("Terbitkan") }
+                Button(
+                    enabled = judul.isNotBlank() && isi.isNotBlank(),
+                    onClick = {
+                        vm.addPengumuman(judul, isi, finalTarget)
+                        showAdd = false
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("pengumuman_submit_btn")
+                ) { Text(submitLabel) }
             },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Batal") } }
         )

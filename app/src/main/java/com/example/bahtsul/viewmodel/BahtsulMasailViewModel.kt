@@ -290,16 +290,35 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
             } catch (e: Exception) {
                 Log.e(TAG, "AI generation failed", e)
                 repo.recordAiUsage(actor, modeLabel, "error", 0, "ERROR")
-                val msg = e.localizedMessage.orEmpty()
-                val friendly = when {
-                    "app check" in msg.lowercase() || "403" in msg ->
-                        "Akses Firebase AI Logic ditolak App Check (403). Pastikan APK menggunakan build yang terdaftar."
-                    "quota" in msg.lowercase() || "429" in msg ->
-                        "Batas permintaan gratis layanan Gemini sedang penuh (429). Coba beberapa saat lagi."
-                    else -> msg.ifBlank { "Terjadi gangguan saat memproses analisis AI." }
-                }
-                _aiState.value = AiQueryUiState.Error(friendly)
+                _aiState.value = AiQueryUiState.Error(formatAiError(e))
             }
+        }
+    }
+
+    private fun formatAiError(e: Exception): String {
+        val rawMsg = buildString {
+            append(e.localizedMessage.orEmpty().trim())
+            val causeMsg = e.cause?.localizedMessage?.trim().orEmpty()
+            if (causeMsg.isNotBlank() && causeMsg !in this.toString()) {
+                if (isNotEmpty()) append(" • ")
+                append(causeMsg)
+            }
+        }.ifBlank { e.javaClass.simpleName }
+
+        val low = rawMsg.lowercase()
+        val diag = com.example.bahtsul.ai.AppCheckDiagnostics
+        return when {
+            "app check" in low || "403" in low || "attestation" in low -> buildString {
+                append("Akses Firebase AI Logic ditolak (403 / App Check).\n")
+                append("Detail server: ${rawMsg.take(260)}\n")
+                append("Status perangkat: ${diag.mode} • ${diag.detail}")
+                if (diag.mode == "RECAPTCHA_RELEASE") {
+                    append("\nTips APK rilis: pastikan SHA-1 & SHA-256 keystore rilis serta reCAPTCHA Enterprise Android terdaftar di Firebase Console.")
+                }
+            }
+            "quota" in low || "429" in low ->
+                "Batas permintaan gratis Gemini sedang penuh (429). Coba beberapa saat lagi.\nDetail: ${rawMsg.take(160)}"
+            else -> rawMsg.take(360)
         }
     }
 
@@ -375,15 +394,7 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
             } catch (e: Exception) {
                 Log.e(TAG, "4-madzhab AI failed", e)
                 repo.recordAiUsage(actor, usageMode, "error", 0, "ERROR")
-                val msg = e.localizedMessage.orEmpty()
-                val friendly = when {
-                    "app check" in msg.lowercase() || "403" in msg ->
-                        "Akses Firebase AI Logic ditolak App Check (403)."
-                    "quota" in msg.lowercase() || "429" in msg ->
-                        "Batas permintaan gratis Gemini sedang penuh (429). Coba sebentar lagi."
-                    else -> msg.ifBlank { "Terjadi gangguan saat memproses jawaban 4 madzhab." }
-                }
-                _fourMadzhabState.value = FourMadzhabUiState.Error(friendly)
+                _fourMadzhabState.value = FourMadzhabUiState.Error(formatAiError(e))
             }
         }
     }

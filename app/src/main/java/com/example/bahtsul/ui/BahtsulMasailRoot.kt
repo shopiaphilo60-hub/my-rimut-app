@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -108,40 +109,50 @@ fun BahtsulMasailRoot(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            PrimaryTabRow(
-                selectedTabIndex = simpleTab.ordinal,
-                modifier = Modifier.weight(1f)
-            ) {
-                BahtsulSimpleTab.entries.forEach { tab ->
-                    Tab(
-                        selected = simpleTab == tab,
-                        onClick = { bahtsulVm.selectSimpleTab(tab) },
-                        text = {
-                            Text(
-                                tab.label,
-                                maxLines = 1,
-                                fontWeight = if (simpleTab == tab) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        modifier = Modifier.testTag("bahtsul_simple_tab_${tab.name.lowercase()}")
-                    )
-                }
-            }
-            if (canManageAi) {
-                IconButton(
-                    onClick = { showAiSettings = true },
-                    modifier = Modifier.testTag("bahtsul_ai_settings_icon")
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan AI")
+                    PrimaryTabRow(
+                        selectedTabIndex = simpleTab.ordinal,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        BahtsulSimpleTab.entries.forEach { tab ->
+                            Tab(
+                                selected = simpleTab == tab,
+                                onClick = { bahtsulVm.selectSimpleTab(tab) },
+                                text = {
+                                    Text(
+                                        tab.label,
+                                        maxLines = 1,
+                                        fontWeight = if (simpleTab == tab) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                },
+                                modifier = Modifier.testTag("bahtsul_simple_tab_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                    if (canManageAi) {
+                        IconButton(
+                            onClick = { showAiSettings = true },
+                            modifier = Modifier.testTag("bahtsul_ai_settings_icon")
+                        ) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan AI")
+                        }
+                    }
                 }
+                HorizontalDivider()
             }
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             when (simpleTab) {
                 BahtsulSimpleTab.TANYA_3D -> BahtsulFourMadzhabRoomScreen(
                     kitabList = kitabList,

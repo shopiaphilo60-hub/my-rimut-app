@@ -44,6 +44,7 @@ import com.example.util.GoogleCalendarSyncHelper
 import com.example.util.PrayerTimeCalculator
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     vm: MainViewModel,
@@ -69,6 +70,9 @@ fun DashboardScreen(
     val quotes by vm.quotes.collectAsStateWithLifecycle()
     val articles by vm.articles.collectAsStateWithLifecycle()
     val pengumumanList by vm.pengumumanList.collectAsStateWithLifecycle()
+    val visiblePengumuman = remember(pengumumanList, role, cloudProfile, user) {
+        pengumumanList.filter { vm.matchesPengumumanAudience(it.targetPenerima) }
+    }
     val prayerSettings by vm.prayerSettings.collectAsStateWithLifecycle()
     val kirimanList by vm.kirimanUangList.collectAsStateWithLifecycle()
     val alumniList by vm.alumniList.collectAsStateWithLifecycle()
@@ -1044,22 +1048,46 @@ fun DashboardScreen(
             }
         }
 
-        // Latest Announcements
+        // Latest Announcements (filtered to current user audience)
         item {
             SectionHeader("Pengumuman Terbaru", actionLabel = "Lihat Semua") { onNavigate(AppRoute.PENGUMUMAN) }
         }
-        items(pengumumanList.take(2), key = { "pengumuman_${it.id}" }) { info ->
-            OutlinedCard(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(info.judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        StatusPill(info.targetPenerima, Emerald50, Emerald800)
+        if (visiblePengumuman.isEmpty()) {
+            item {
+                OutlinedCard(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Belum ada pengumuman untuk peran Anda.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        } else {
+            items(visiblePengumuman.take(2), key = { "pengumuman_${it.id}" }) { info ->
+                val targets = remember(info.targetPenerima) {
+                    com.example.data.cloud.CloudPayloadMapper.parsePengumumanTargets(info.targetPenerima)
+                }
+                OutlinedCard(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(info.judul, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            targets.forEach { target ->
+                                StatusPill(target, Emerald50, Emerald800)
+                            }
+                        }
+                        Text(info.isi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${Formatters.formatShortDateId(info.tanggal)} • ${info.pembuat}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text(info.isi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${Formatters.formatShortDateId(info.tanggal)} • ${info.pembuat}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

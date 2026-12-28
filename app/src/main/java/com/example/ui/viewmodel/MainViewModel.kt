@@ -750,6 +750,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun matchesPengumumanAudience(target: String): Boolean = audienceMatchesCurrent(target)
+
     private fun audienceMatchesCurrent(target: String): Boolean {
         val cp = _cloudProfile.value
         val role = UserRole.fromCode(cp?.roleCode ?: currentRole.value.code)
