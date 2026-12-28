@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MY RIMUT</string>
+    <string name="recaptcha_site_key">6LdjGFIuAAAAAHfxAaSvJEuO45bOV23TsLbm3fbB</string>
 </resources>
