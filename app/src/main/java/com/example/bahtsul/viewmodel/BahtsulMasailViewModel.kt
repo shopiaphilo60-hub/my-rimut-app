@@ -295,7 +295,36 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    private fun formatAiError(e: Exception): String {
+    private suspend fun probeAppCheckTokenStatus(): String =
+        kotlinx.coroutines.withTimeoutOrNull(4_500L) {
+            kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                runCatching {
+                    com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                        .getAppCheckToken(true)
+                        .addOnSuccessListener { result ->
+                            if (cont.isActive) {
+                                cont.resumeWith(Result.success("Token SDK valid (awal=${result.token.take(6)}..., len=${result.token.length})"))
+                            }
+                        }
+                        .addOnFailureListener { err ->
+                            if (cont.isActive) {
+                                val msg = buildString {
+                                    append(err.javaClass.simpleName)
+                                    append(": ")
+                                    append(err.localizedMessage.orEmpty().ifBlank { "tanpa pesan" })
+                                }
+                                cont.resumeWith(Result.success("Gagal ambil token SDK -> ${msg.take(260)}"))
+                            }
+                        }
+                }.onFailure { err ->
+                    if (cont.isActive) {
+                        cont.resumeWith(Result.success("Exception panggil AppCheck -> ${err.localizedMessage ?: err.javaClass.simpleName}"))
+                    }
+                }
+            }
+        } ?: "Timeout menguji token App Check (4.5 detik)"
+
+    private suspend fun formatAiError(e: Exception): String {
         val rawMsg = buildString {
             append(e.localizedMessage.orEmpty().trim())
             val causeMsg = e.cause?.localizedMessage?.trim().orEmpty()
@@ -308,12 +337,16 @@ class BahtsulMasailViewModel(application: Application) : AndroidViewModel(applic
         val low = rawMsg.lowercase()
         val diag = com.example.bahtsul.ai.AppCheckDiagnostics
         return when {
-            "app check" in low || "403" in low || "attestation" in low -> buildString {
-                append("Akses Firebase AI Logic ditolak (403 / App Check).\n")
-                append("Detail server: ${rawMsg.take(260)}\n")
-                append("Status perangkat: ${diag.mode} • ${diag.detail}")
-                if (diag.mode == "RECAPTCHA_RELEASE") {
-                    append("\nTips APK rilis: pastikan SHA-1 & SHA-256 keystore rilis serta reCAPTCHA Enterprise Android terdaftar di Firebase Console.")
+            "app check" in low || "403" in low || "attestation" in low -> {
+                val probe = probeAppCheckTokenStatus()
+                buildString {
+                    append("Akses Firebase AI Logic ditolak (403 / App Check).\n")
+                    append("Detail server: ${rawMsg.take(260)}\n")
+                    append("Uji token perangkat: $probe\n")
+                    append("Status perangkat: ${diag.mode} • ${diag.detail}")
+                    if (diag.mode == "RECAPTCHA_RELEASE") {
+                        append("\nTips APK rilis: pastikan SHA-1 & SHA-256 keystore rilis serta reCAPTCHA Enterprise Android terdaftar di Firebase Console.")
+                    }
                 }
             }
             "quota" in low || "429" in low ->

@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.bahtsul.data.BahtsulAiSettings
@@ -53,12 +54,15 @@ fun BahtsulAiSettingsScreen(
                             modifier = Modifier.padding(12.dp)
                         )
                     }
+                    var tokenCheckBusy by remember { mutableStateOf(false) }
+                    var tokenCheckResult by remember { mutableStateOf<String?>(null) }
+                    var tokenCheckIsError by remember { mutableStateOf(false) }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = if (com.example.bahtsul.ai.AppCheckDiagnostics.isInstalled) StatusInfoBg else Gold50,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "Status App Check Perangkat",
                                 style = MaterialTheme.typography.labelMedium,
@@ -75,6 +79,59 @@ fun BahtsulAiSettingsScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = InkMuted
                             )
+                            OutlinedButton(
+                                onClick = {
+                                    tokenCheckBusy = true
+                                    tokenCheckResult = null
+                                    tokenCheckIsError = false
+                                    runCatching {
+                                        com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                                            .getAppCheckToken(true)
+                                            .addOnSuccessListener { result ->
+                                                tokenCheckBusy = false
+                                                tokenCheckIsError = false
+                                                val prefix = result.token.take(8)
+                                                val expiry = java.text.SimpleDateFormat(
+                                                    "HH:mm:ss",
+                                                    java.util.Locale.getDefault()
+                                                ).format(java.util.Date(result.expireTimeMillis))
+                                                tokenCheckResult = "Token valid didapat (awal=$prefix..., kedaluwarsa $expiry)."
+                                            }
+                                            .addOnFailureListener { err ->
+                                                tokenCheckBusy = false
+                                                tokenCheckIsError = true
+                                                tokenCheckResult = "Gagal ambil token: ${err.localizedMessage ?: err.javaClass.simpleName}"
+                                            }
+                                    }.onFailure { err ->
+                                        tokenCheckBusy = false
+                                        tokenCheckIsError = true
+                                        tokenCheckResult = "Gagal panggil App Check: ${err.localizedMessage ?: err.javaClass.simpleName}"
+                                    }
+                                },
+                                enabled = !tokenCheckBusy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("test_app_check_token_button")
+                            ) {
+                                if (tokenCheckBusy) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Menguji Token App Check...")
+                                } else {
+                                    Icon(Icons.Outlined.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Tes Token App Check Asli")
+                                }
+                            }
+                            tokenCheckResult?.let { msg ->
+                                Text(
+                                    msg,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (tokenCheckIsError) MaterialTheme.colorScheme.error else Emerald800
+                                )
+                            }
                         }
                     }
                     OutlinedTextField(

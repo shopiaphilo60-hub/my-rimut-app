@@ -320,6 +320,18 @@ jobs:
           fi
 
           echo "Keystore dan alias 'upload' valid."
+          FP_OUT="$(keytool -list -v -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" -alias upload 2>/dev/null | grep -E 'SHA1:|SHA256:|SHA-1:|SHA-256:' || true)"
+          if [ -n "$FP_OUT" ]; then
+            echo "Fingerprint publik keystore rilis (alias 'upload'):"
+            printf '%s\n' "$FP_OUT"
+            {
+              echo "### Fingerprint Publik Keystore Rilis (\`upload\`)"
+              echo "Tambahkan SHA-1 & SHA-256 berikut ke **Firebase Console → Project Settings → Your apps → \`id.riyadlulmuttaqien.myrimut.fjpcgi\`**:"
+              echo '```'
+              printf '%s\n' "$FP_OUT"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Build signed release APK
         shell: bash
