@@ -32,6 +32,8 @@ import com.example.data.model.Santri
 import com.example.data.model.UserRole
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import android.widget.Toast
+import com.example.data.raport.RaportSemesterEngine
 import com.example.ui.viewmodel.MainViewModel
 import com.example.util.ExportHelper
 import com.example.util.Formatters
@@ -125,6 +127,17 @@ fun PenilaianSantriScreen(vm: MainViewModel) {
     var deleteTarget by remember { mutableStateOf<PenilaianSantri?>(null) }
     var deleteHafalanTarget by remember { mutableStateOf<HafalanKitab?>(null) }
 
+    val tahunAjaranOptions = remember(visibleEvaluations) {
+        RaportSemesterEngine.availableTahunAjaran(visibleEvaluations)
+    }
+    var raportSantriId by remember(scopedSantri) { mutableStateOf(scopedSantri.firstOrNull()?.id ?: 0) }
+    var raportTahunAjaran by remember(tahunAjaranOptions) { mutableStateOf(tahunAjaranOptions.firstOrNull() ?: "2026/2027") }
+    var raportSemester by remember {
+        val monthNow = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
+        mutableStateOf(if (monthNow in 7..12) "Ganjil" else "Genap")
+    }
+    var raportOnlyStudied by remember { mutableStateOf(false) }
+
     val filtered = remember(visibleEvaluations, search, filterPredikat) {
         visibleEvaluations.filter { p ->
             val matchQ = search.isBlank() ||
@@ -211,12 +224,15 @@ fun PenilaianSantriScreen(vm: MainViewModel) {
 
             item {
                 PrimaryTabRow(selectedTabIndex = tab) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text("Penilaian & Rapor") })
-                    Tab(tab == 1, { tab = 1 }, text = { Text("Hafalan Kitab (${visibleHafalan.size})") })
+                    Tab(tab == 0, { tab = 0 }, text = { Text("Penilaian", maxLines = 1) }, modifier = Modifier.testTag("tab_penilaian"))
+                    Tab(tab == 1, { tab = 1 }, text = { Text("Raport Semester", maxLines = 1) }, modifier = Modifier.testTag("tab_raport_semester"))
+                    Tab(tab == 2, { tab = 2 }, text = { Text("Hafalan (${visibleHafalan.size})", maxLines = 1) }, modifier = Modifier.testTag("tab_hafalan_kitab"))
                 }
             }
 
-            item { SearchBarField(search, { search = it }, if (tab == 0) "Cari santri, kitab dikaji/dihafal, atau periode..." else "Cari santri, kitab, atau bab hafalan...") }
+            if (tab != 1) {
+                item { SearchBarField(search, { search = it }, if (tab == 0) "Cari santri, kitab dikaji/dihafal, atau periode..." else "Cari santri, kitab, atau bab hafalan...") }
+            }
 
             when (tab) {
                 0 -> {
@@ -381,6 +397,26 @@ fun PenilaianSantriScreen(vm: MainViewModel) {
                         }
                     }
                 }
+                1 -> {
+                    raportSemesterTabItems(
+                        scopedSantri = scopedSantri,
+                        allEvaluations = visibleEvaluations,
+                        allHafalan = visibleHafalan,
+                        kitabCatalog = allKitab,
+                        selectedSantriId = raportSantriId,
+                        onSelectSantri = { raportSantriId = it },
+                        selectedTahunAjaran = raportTahunAjaran,
+                        tahunAjaranOptions = tahunAjaranOptions,
+                        onSelectTahunAjaran = { raportTahunAjaran = it },
+                        selectedSemester = raportSemester,
+                        onSelectSemester = { raportSemester = it },
+                        onlyStudied = raportOnlyStudied,
+                        onToggleOnlyStudied = { raportOnlyStudied = it },
+                        onCopiedMessage = { msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
                 else -> {
                     item {
                         SectionHeader(
@@ -434,10 +470,10 @@ fun PenilaianSantriScreen(vm: MainViewModel) {
             }
         }
 
-        val showFab = if (tab == 0) {
-            canManage && scopedSantri.isNotEmpty()
-        } else {
-            canManage && scopedSantri.isNotEmpty() && scopedKitab.isNotEmpty()
+        val showFab = when (tab) {
+            0 -> canManage && scopedSantri.isNotEmpty()
+            2 -> canManage && scopedSantri.isNotEmpty() && scopedKitab.isNotEmpty()
+            else -> false
         }
         if (showFab) {
             ExtendedFloatingActionButton(
@@ -632,8 +668,31 @@ private fun PenilaianFormDialog(
     val kajiChoices = remember(kitabList) { kitabList.filter { it.jenisPembelajaran.contains("Dikaji") }.ifEmpty { kitabList } }
     val hafalChoices = remember(kitabList) { kitabList.filter { it.jenisPembelajaran.contains("Hafal") }.ifEmpty { kitabList } }
 
-    var periode by remember { mutableStateOf(initial?.periode ?: "Desember 2026") }
+    val defaultCal = remember { java.util.Calendar.getInstance() }
+    val defaultMonth = defaultCal.get(java.util.Calendar.MONTH) + 1
+    val defaultYear = defaultCal.get(java.util.Calendar.YEAR)
+    val defaultSem = if (defaultMonth in 7..12) "Ganjil" else "Genap"
+    val defaultTa = if (defaultSem == "Ganjil") "$defaultYear/${defaultYear + 1}" else "${defaultYear - 1}/$defaultYear"
+
+    var periode by remember { mutableStateOf(initial?.periode ?: Formatters.currentMonthPeriod()) }
+    var semester by remember {
+        mutableStateOf(
+            if (initial != null) RaportSemesterEngine.resolveSemester(initial) else defaultSem
+        )
+    }
+    var tahunAjaran by remember {
+        mutableStateOf(
+            if (initial != null) RaportSemesterEngine.resolveTahunAjaran(initial) else defaultTa
+        )
+    }
     var kitabDikaji by remember { mutableStateOf(initial?.kitabDikaji ?: kajiChoices.firstOrNull()?.namaKitab.orEmpty()) }
+    var fanIlmu by remember {
+        mutableStateOf(
+            initial?.fanIlmu?.takeIf { it.isNotBlank() }
+                ?: RaportSemesterEngine.detectFanByKeyword(initial?.kitabDikaji ?: kajiChoices.firstOrNull()?.namaKitab.orEmpty())
+                ?: "Fiqh"
+        )
+    }
     var kitabDihafal by remember { mutableStateOf(initial?.kitabDihafal ?: hafalChoices.firstOrNull()?.namaKitab.orEmpty()) }
     var capaianHafalan by remember {
         mutableStateOf(
@@ -685,6 +744,25 @@ private fun PenilaianFormDialog(
 
                 OutlinedTextField(periode, { periode = it }, label = { Text("Periode Penilaian (mis. Desember 2026)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
+                // Semester & Tahun Ajaran (dipakai otomatis oleh Raport Semester)
+                Text("Semester & Tahun Ajaran (Raport Otomatis):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Ganjil", "Genap").forEach { sem ->
+                        FilterChip(
+                            selected = semester == sem,
+                            onClick = { semester = sem },
+                            label = { Text(sem) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    tahunAjaran,
+                    { tahunAjaran = it },
+                    label = { Text("Tahun Ajaran (mis. 2026/2027)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 // Kitab Dikaji picker + custom input
                 Text("Kitab yang Dikaji:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 if (kajiChoices.isNotEmpty()) {
@@ -692,13 +770,37 @@ private fun PenilaianFormDialog(
                         items(kajiChoices) { k ->
                             FilterChip(
                                 selected = kitabDikaji == k.namaKitab,
-                                onClick = { kitabDikaji = k.namaKitab },
+                                onClick = {
+                                    kitabDikaji = k.namaKitab
+                                    RaportSemesterEngine.detectFanByKeyword(k.namaKitab)?.let { fanIlmu = it }
+                                },
                                 label = { Text(k.namaKitab.take(18)) }
                             )
                         }
                     }
                 }
-                OutlinedTextField(kitabDikaji, { kitabDikaji = it }, label = { Text("Nama Kitab Dikaji") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    kitabDikaji,
+                    {
+                        kitabDikaji = it
+                        RaportSemesterEngine.detectFanByKeyword(it)?.let { detected -> fanIlmu = detected }
+                    },
+                    label = { Text("Nama Kitab Dikaji") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Fan Ilmu selector (12 canonical fan)
+                Text("Fan Ilmu (untuk Raport Semester):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(RaportSemesterEngine.canonical12Fan) { fan ->
+                        FilterChip(
+                            selected = fanIlmu == fan,
+                            onClick = { fanIlmu = fan },
+                            label = { Text(fan) }
+                        )
+                    }
+                }
 
                 // Kitab Dihafal picker + custom input
                 Text("Kitab yang Dihafal:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -747,6 +849,9 @@ private fun PenilaianFormDialog(
                             kitabDikaji = kitabDikaji.trim(),
                             kitabDihafal = kitabDihafal.trim(),
                             capaianHafalanKitab = capaianHafalan.trim(),
+                            fanIlmu = fanIlmu.trim(),
+                            semester = semester.trim(),
+                            tahunAjaran = tahunAjaran.trim(),
                             nilaiAdab = adab,
                             nilaiIbadah = ibadah,
                             nilaiAkademik = akademik,
@@ -772,6 +877,9 @@ private fun PenilaianFormDialog(
                             kitabDikaji = kitabDikaji.trim(),
                             kitabDihafal = kitabDihafal.trim(),
                             capaianHafalanKitab = capaianHafalan.trim(),
+                            fanIlmu = fanIlmu.trim(),
+                            semester = semester.trim(),
+                            tahunAjaran = tahunAjaran.trim(),
                             nilaiAdab = adab,
                             nilaiIbadah = ibadah,
                             nilaiAkademik = akademik,

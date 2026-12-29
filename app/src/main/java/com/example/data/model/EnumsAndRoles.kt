@@ -169,7 +169,7 @@ enum class AppRoute(val route: String, val label: String) {
     JADWAL_SHOLAT("jadwal_sholat", "Jadwal Sholat"),
     AL_QURAN("al_quran", "Al-Qur'an"),
     TAHLIL("tahlil", "Tawassul & Tahlil"),
-    BARZANJI("barzanji", "Maulid Al-Barzanji"),
+    BARZANJI("barzanji", "Maulid & Qosidah"),
     SHOLAWAT("sholawat", "Sholawat"),
     PUSTAKA_KITAB("pustaka_kitab", "Pustaka Kitab"),
     KALKULATOR_SYARIAH("kalkulator_syariah", "Kalkulator Syariah"),

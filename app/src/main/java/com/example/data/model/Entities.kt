@@ -531,5 +531,8 @@ data class PenilaianSantri(
     val kitabDihafal: String = "",
     val capaianHafalanKitab: String = "",
     val catatanUstaz: String = "",
-    val tindakLanjut: String = ""
+    val tindakLanjut: String = "",
+    val fanIlmu: String = "",
+    val semester: String = "",
+    val tahunAjaran: String = ""
 )

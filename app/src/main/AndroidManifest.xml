@@ -40,6 +40,10 @@
             android:name=".receiver.AdzanAlarmReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".receiver.PerizinanReminderReceiver"
+            android:exported="false" />
+
         <service
             android:name=".receiver.AdzanPlaybackService"
             android:foregroundServiceType="mediaPlayback"

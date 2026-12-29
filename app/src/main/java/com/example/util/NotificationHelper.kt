@@ -17,6 +17,7 @@ import com.example.R
 object NotificationHelper {
     const val CHANNEL_FINANCE = "myrimut_finance"
     const val CHANNEL_ANNOUNCEMENT = "myrimut_announcements"
+    const val CHANNEL_PERIZINAN = "myrimut_perizinan"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -37,6 +38,15 @@ object NotificationHelper {
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
                     description = "Pemberitahuan otomatis pengumuman resmi dan agenda kegiatan pesantren"
+                }
+            )
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_PERIZINAN,
+                    "Pengingat Batas Kembali Santri",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Notifikasi otomatis 1 jam sebelum dan tepat saat batas waktu kembali izin santri"
                 }
             )
         }

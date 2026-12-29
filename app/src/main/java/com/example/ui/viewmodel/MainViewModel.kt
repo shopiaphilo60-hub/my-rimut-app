@@ -11,6 +11,7 @@ import com.example.data.local.PersonalPrayerSettings
 import com.example.data.model.*
 import com.example.data.prayer.OnlineTimeAndPrayerService
 import com.example.receiver.AdzanAlarmReceiver
+import com.example.receiver.PerizinanReminderReceiver
 import com.example.util.AppUpdateHelper
 import com.example.util.Formatters
 import com.example.util.NotificationHelper
@@ -1247,6 +1248,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updatePerizinanStatus(item: Perizinan, newStatus: String) = runAction { actor ->
         repo.updatePerizinanStatus(actor, item, newStatus).onSuccess {
+            when (newStatus) {
+                "Disetujui" -> PerizinanReminderReceiver.scheduleForPerizinan(app, item.copy(status = newStatus))
+                "Sudah Kembali", "Ditolak" -> PerizinanReminderReceiver.cancelForPerizinan(app, item.id)
+            }
             pushOperationalAndDispatch(
                 collection = CloudCollections.PERIZINAN,
                 docKey = sanitizeFirestoreId("iz_${item.tanggalPengajuan}_${item.nis}_${item.id}"),
@@ -2726,7 +2731,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deletePerizinan(item: Perizinan) = runAction { actor ->
-        repo.deletePerizinan(actor, item).map { "Data perizinan ${item.santriNama} dihapus." }
+        repo.deletePerizinan(actor, item).onSuccess {
+            PerizinanReminderReceiver.cancelForPerizinan(app, item.id)
+        }.map { "Data perizinan ${item.santriNama} dihapus." }
     }
 
     fun deletePembinaan(item: Pembinaan) = runAction { actor ->

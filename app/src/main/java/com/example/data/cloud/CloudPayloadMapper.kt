@@ -527,6 +527,9 @@ object CloudPayloadMapper {
             put("capaianHafalanKitab", item.capaianHafalanKitab)
             put("catatanUstaz", item.catatanUstaz)
             put("tindakLanjut", item.tindakLanjut)
+            put("fanIlmu", item.fanIlmu)
+            put("semester", item.semester)
+            put("tahunAjaran", item.tahunAjaran)
         }.toString()
         return CloudOperationalRecord(
             docKey = penilaianKey(item),
@@ -571,7 +574,10 @@ object CloudPayloadMapper {
             kitabDihafal = json.optString("kitabDihafal"),
             capaianHafalanKitab = json.optString("capaianHafalanKitab"),
             catatanUstaz = json.optString("catatanUstaz"),
-            tindakLanjut = json.optString("tindakLanjut")
+            tindakLanjut = json.optString("tindakLanjut"),
+            fanIlmu = json.optString("fanIlmu"),
+            semester = json.optString("semester"),
+            tahunAjaran = json.optString("tahunAjaran")
         )
     }
 

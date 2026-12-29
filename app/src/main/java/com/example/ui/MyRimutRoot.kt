@@ -412,7 +412,7 @@ fun MyRimutRoot(vm: MainViewModel, cloudProfile: CloudUserProfile? = null, onSig
                             AppRoute.JADWAL_SHOLAT -> PrayerScheduleScreen(vm)
                             AppRoute.AL_QURAN -> QuranScreen(vm)
                             AppRoute.TAHLIL -> TahlilScreen(vm)
-                            AppRoute.BARZANJI -> BarzanjiScreen(vm)
+                            AppRoute.BARZANJI -> MaulidQosidahScreen(vm)
                             AppRoute.SHOLAWAT -> SholawatScreen(vm)
                             AppRoute.PUSTAKA_KITAB -> PustakaKitabRoot(
                                 role = role,

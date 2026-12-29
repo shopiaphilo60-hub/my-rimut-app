@@ -26,6 +26,9 @@ import com.example.data.model.RoleAccess
 import com.example.data.model.UserRole
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.receiver.PerizinanReminderReceiver
 import com.example.ui.viewmodel.MainViewModel
 import com.example.util.Formatters
 
@@ -192,7 +195,13 @@ fun PerizinanScreen(vm: MainViewModel) {
     val activeWaliIds = remember(santriList, linkedIds, selectedChildId) { vm.scopedSantriIdsForWali(santriList) }
     val canRequest = !RoleAccess.isReadOnlyMonitor(role) && (role != UserRole.WALI_SANTRI || config.waliCanRequestIzin)
 
-    val visibleItems = if (role == UserRole.WALI_SANTRI) perizinanList.filter { it.santriId in activeWaliIds } else perizinanList
+    val baseItems = if (role == UserRole.WALI_SANTRI) perizinanList.filter { it.santriId in activeWaliIds } else perizinanList
+    var selectedDateIso by remember { mutableStateOf<String?>(null) }
+    val visibleItems = remember(baseItems, selectedDateIso) {
+        val filterDate = selectedDateIso
+        if (filterDate == null) baseItems
+        else baseItems.filter { PerizinanReminderReceiver.isDateWithinRange(filterDate, it.tanggalKeluar, it.tanggalKembali) }
+    }
     val requestCandidates = if (role == UserRole.WALI_SANTRI) santriList.filter { it.id in linkedIds } else santriList
     var showAdd by remember { mutableStateOf(false) }
     var deleteIzinTarget by remember { mutableStateOf<Perizinan?>(null) }
@@ -206,11 +215,29 @@ fun PerizinanScreen(vm: MainViewModel) {
             if (role == UserRole.WALI_SANTRI) {
                 item(key = "perizinan_child_switcher") { WaliChildSwitcherBar(vm, santriList) }
             }
-            item { SectionHeader("Daftar Perizinan Santri", if (canApprove) "Setujui atau tandai santri sudah kembali" else "Riwayat pengajuan izin keluar pesantren") }
+            item(key = "perizinan_calendar") {
+                PerizinanMonthlyCalendarCard(
+                    permits = baseItems,
+                    selectedDateIso = selectedDateIso,
+                    onSelectDate = { selectedDateIso = it }
+                )
+            }
+            item {
+                SectionHeader(
+                    title = selectedDateIso?.let { "Perizinan Tanggal ${Formatters.formatShortDateId(it)}" } ?: "Daftar Perizinan Santri",
+                    subtitle = if (canApprove) "Disetujui otomatis menjadwalkan pengingat batas kembali (H-1 jam & tepat waktu)" else "Riwayat pengajuan izin keluar pesantren (mendukung multi-hari)"
+                )
+            }
             if (visibleItems.isEmpty()) {
-                item { EmptyStateCard("Belum Ada Perizinan", "Pengajuan izin santri akan tampil di sini.") }
+                item {
+                    EmptyStateCard(
+                        title = if (selectedDateIso != null) "Tidak Ada Izin di Tanggal Ini" else "Belum Ada Perizinan",
+                        description = if (selectedDateIso != null) "Ketuk 'Tampilkan Semua' pada kalender untuk melihat seluruh riwayat izin." else "Pengajuan izin santri akan tampil di sini."
+                    )
+                }
             } else {
                 items(visibleItems, key = { it.id }) { p ->
+                    val durationDays = PerizinanReminderReceiver.durationDaysInclusive(p.tanggalKeluar, p.tanggalKembali)
                     ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -219,8 +246,38 @@ fun PerizinanScreen(vm: MainViewModel) {
                                 StatusPill(p.status, bg, fg)
                             }
                             Text("Alasan: ${p.alasan}", style = MaterialTheme.typography.bodySmall)
-                            Text("Keluar: ${p.tanggalKeluar} ${p.jamKeluar} • Kembali: ${p.tanggalKembali} ${p.jamKembali}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Keluar: ${Formatters.formatShortDateId(p.tanggalKeluar)} ${p.jamKeluar}\nKembali: ${Formatters.formatShortDateId(p.tanggalKembali)} ${p.jamKembali}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(shape = RoundedCornerShape(8.dp), color = Emerald50) {
+                                    Text(
+                                        text = "$durationDays hari",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Emerald900,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                             Text("Penanggung Jawab: ${p.penanggungJawab}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            if (p.status == "Disetujui") {
+                                Surface(shape = RoundedCornerShape(8.dp), color = StatusInfoBg, modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        "Pengingat otomatis aktif: 1 jam sebelum & tepat saat batas kembali.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = StatusInfo,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                             if (canApprove || canDelete) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (canApprove) {
@@ -253,41 +310,100 @@ fun PerizinanScreen(vm: MainViewModel) {
                 onClick = { showAdd = true },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("Ajukan Izin") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("fab_ajukan_izin")
             )
         }
     }
 
     if (showAdd && requestCandidates.isNotEmpty()) {
+        val today = remember { Formatters.todayIso() }
         var selectedIdx by remember { mutableStateOf(0) }
         var alasan by remember { mutableStateOf("") }
         var pj by remember { mutableStateOf("") }
+        var tglKeluar by remember { mutableStateOf(selectedDateIso ?: today) }
+        var tglKembali by remember { mutableStateOf(selectedDateIso ?: today) }
         var jamKeluar by remember { mutableStateOf("08:00") }
         var jamKembali by remember { mutableStateOf("16:00") }
+        val durationDays = remember(tglKeluar, tglKembali) {
+            PerizinanReminderReceiver.durationDaysInclusive(tglKeluar, tglKembali)
+        }
+        val dateValid = tglKembali >= tglKeluar
+
         AlertDialog(
             onDismissRequest = { showAdd = false },
             title = { Text("Ajukan Perizinan Santri") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Pilih Santri:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(requestCandidates.indices.toList()) { i ->
                             FilterChip(selected = selectedIdx == i, onClick = { selectedIdx = i }, label = { Text(requestCandidates[i].namaLengkap.split(" ").first()) })
                         }
                     }
-                    OutlinedTextField(alasan, { alasan = it }, label = { Text("Alasan Izin") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(pj, { pj = it }, label = { Text("Penanggung Jawab / Penjemput") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Rentang Tanggal Izin:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IsoDatePickerField(
+                            label = "Tanggal Keluar",
+                            dateIso = tglKeluar,
+                            onDateSelected = { picked ->
+                                tglKeluar = picked
+                                if (tglKembali < picked) tglKembali = picked
+                            },
+                            modifier = Modifier.weight(1f),
+                            testTag = "izin_date_start"
+                        )
+                        IsoDatePickerField(
+                            label = "Tanggal Kembali",
+                            dateIso = tglKembali,
+                            minDateIso = tglKeluar,
+                            onDateSelected = { picked ->
+                                tglKembali = if (picked < tglKeluar) tglKeluar else picked
+                            },
+                            modifier = Modifier.weight(1f),
+                            testTag = "izin_date_end"
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (dateValid) Emerald50 else StatusDangerBg,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (dateValid) "Durasi izin: $durationDays hari" else "Tanggal kembali tidak boleh lebih awal dari tanggal keluar.",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (dateValid) Emerald900 else StatusDanger,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(jamKeluar, { jamKeluar = it }, label = { Text("Jam Keluar") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(jamKembali, { jamKembali = it }, label = { Text("Jam Kembali") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
+                    OutlinedTextField(alasan, { alasan = it }, label = { Text("Alasan Izin") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(pj, { pj = it }, label = { Text("Penanggung Jawab / Penjemput") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
-                Button(enabled = alasan.isNotBlank() && pj.isNotBlank(), onClick = {
-                    val today = Formatters.todayIso()
-                    vm.addPerizinan(requestCandidates[selectedIdx], today, jamKeluar, today, jamKembali, alasan, pj)
-                    showAdd = false
-                }) { Text("Kirim Pengajuan") }
+                Button(
+                    enabled = alasan.isNotBlank() && pj.isNotBlank() && dateValid,
+                    onClick = {
+                        vm.addPerizinan(
+                            requestCandidates[selectedIdx],
+                            tglKeluar,
+                            jamKeluar.trim().ifBlank { "08:00" },
+                            tglKembali,
+                            jamKembali.trim().ifBlank { "16:00" },
+                            alasan.trim(),
+                            pj.trim()
+                        )
+                        showAdd = false
+                    },
+                    modifier = Modifier.testTag("submit_ajukan_izin")
+                ) { Text("Kirim Pengajuan") }
             },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Batal") } }
         )
