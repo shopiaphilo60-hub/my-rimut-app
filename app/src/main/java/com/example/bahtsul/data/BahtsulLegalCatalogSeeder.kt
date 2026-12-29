@@ -1225,7 +1225,8 @@ object BahtsulLegalCatalogSeeder {
     val allCatalogEntries: List<KitabEntry> by lazy {
         verifiedEntries +
             BahtsulExtendedCatalog.extraVerifiedPdfEntries +
-            BahtsulExtendedCatalog.classicMetadataEntries
+            BahtsulExtendedCatalog.classicMetadataEntries +
+            BahtsulExtendedCatalogPart2.extraClassicMetadataEntries
     }
 
     suspend fun seedIdempotent(

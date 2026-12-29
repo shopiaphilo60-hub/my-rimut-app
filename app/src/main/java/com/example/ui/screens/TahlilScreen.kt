@@ -30,7 +30,8 @@ fun TahlilScreen(vm: MainViewModel) {
     val listState = rememberLazyListState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Susunan Tahlil", "Doa Tahlil", "Ringkas")
+    val tabs = listOf("Tawassul", "Tahlil Lengkap", "Doa Tahlil", "Ringkas")
+    var khushushanName by remember { mutableStateOf("") }
 
     var showLatin by remember { mutableStateOf(true) }
     var showTranslation by remember { mutableStateOf(true) }
@@ -40,17 +41,27 @@ fun TahlilScreen(vm: MainViewModel) {
     val counts = remember { mutableStateMapOf<String, Int>() }
     var tahlilTarget by remember { mutableIntStateOf(33) }
 
-    val activeList = remember(selectedTab, tahlilTarget) {
+    val activeList = remember(selectedTab, tahlilTarget, khushushanName) {
         val raw = when (selectedTab) {
-            0 -> TahlilData.tahlilLengkap
-            1 -> TahlilData.doaTahlil
+            0 -> TahlilData.tawassulLengkap
+            1 -> TahlilData.tahlilLengkap
+            2 -> TahlilData.doaTahlil
             else -> TahlilData.tahlilRingkas
         }
+        val cleanName = khushushanName.trim()
         raw.map { v ->
-            if (v.id == "th_14") v.copy(
-                targetCount = tahlilTarget,
-                instruction = "Dibaca $tahlilTarget kali"
-            ) else v
+            when {
+                v.id == "th_14" -> v.copy(
+                    targetCount = tahlilTarget,
+                    instruction = "Dibaca $tahlilTarget kali"
+                )
+                v.id == "tw_11" && cleanName.isNotBlank() -> v.copy(
+                    arabic = v.arabic.replace("(...)", "($cleanName)"),
+                    latin = v.latin.replace("(...)", "($cleanName)"),
+                    translation = v.translation.replace("(...)", "($cleanName)")
+                )
+                else -> v
+            }
         }
     }
 
@@ -68,7 +79,7 @@ fun TahlilScreen(vm: MainViewModel) {
     ) {
         Spacer(modifier = Modifier.height(10.dp))
 
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
+        PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
             tabs.forEachIndexed { idx, label ->
                 Tab(
                     selected = selectedTab == idx,
@@ -101,19 +112,45 @@ fun TahlilScreen(vm: MainViewModel) {
         ) {
             item {
                 IbadahHeroBanner(
-                    eyebrow = "Amaliyah Ahlussunnah • ala NU Online",
+                    eyebrow = "Amaliyah Ahlussunnah • Pesantren Riyadlul Muttaqien",
                     title = when (selectedTab) {
-                        0 -> "Tahlil Lengkap"
-                        1 -> "Doa Tahlil"
+                        0 -> "Tawassul Lengkap"
+                        1 -> "Tahlil Lengkap"
+                        2 -> "Doa Tahlil"
                         else -> "Tahlil Ringkas"
                     },
                     subtitle = when (selectedTab) {
-                        0 -> "Susunan lengkap tawassul, surat pendek, Ayat Kursi, dzikir & sholawat."
-                        1 -> "Doa arwah & penutup tahlil lengkap dengan teks Latin dan artinya."
+                        0 -> "12 hadhorot lengkap mulai Nabi Muhammad SAW, para Nabi, Malaikat, Sahabat, Imam 4 Madzhab, Auliya', Wali Songo, Masyayikh hingga ahli kubur."
+                        1 -> "Susunan lengkap tawassul, surat pendek, Ayat Kursi, dzikir & sholawat."
+                        2 -> "Doa arwah & penutup tahlil lengkap dengan teks Latin dan artinya."
                         else -> "Bacaan tahlil praktis untuk ziarah kubur & doa keluarga."
                     },
                     trailingBadge = if (repeatableItems.isNotEmpty()) "$completedRepeats/${repeatableItems.size} dzikir" else null
                 )
+            }
+
+            if (selectedTab == 0) {
+                item {
+                    OutlinedTextField(
+                        value = khushushanName,
+                        onValueChange = { khushushanName = it },
+                        label = { Text("Nama Khushushan (opsional)") },
+                        placeholder = { Text("Misal: H. Fulan bin Fulan") },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Outlined.PersonOutline, contentDescription = null) },
+                        trailingIcon = {
+                            if (khushushanName.isNotEmpty()) {
+                                IconButton(onClick = { khushushanName = "" }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Hapus nama khushushan")
+                                }
+                            }
+                        },
+                        supportingText = { Text("Otomatis disisipkan ke hadhorot no. 11 (Khushushan)") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tawassul_khushushan_input")
+                    )
+                }
             }
 
             item {
@@ -133,7 +170,7 @@ fun TahlilScreen(vm: MainViewModel) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Daftar Urutan", maxLines = 1)
                     }
-                    if (selectedTab != 1) {
+                    if (selectedTab == 1 || selectedTab == 3) {
                         OutlinedButton(
                             onClick = {
                                 tahlilTarget = if (tahlilTarget == 33) 100 else 33
@@ -190,7 +227,7 @@ fun TahlilScreen(vm: MainViewModel) {
                             appendLine(verse.latin)
                             appendLine()
                             appendLine("Artinya: ${verse.translation}")
-                            append("\n— MY RIMUT (Tahlil)")
+                            append("\n— MY RIMUT (Tawassul & Tahlil)")
                         }
                         IbadahShareHelper.shareText(context, verse.title, payload)
                     }
@@ -201,6 +238,22 @@ fun TahlilScreen(vm: MainViewModel) {
                 item {
                     Button(
                         onClick = { selectedTab = 1 },
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald800),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("tawassul_goto_tahlil")
+                    ) {
+                        Icon(Icons.Outlined.MenuBook, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Lanjut ke Susunan Tahlil", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else if (selectedTab == 1) {
+                item {
+                    Button(
+                        onClick = { selectedTab = 2 },
                         colors = ButtonDefaults.buttonColors(containerColor = Emerald800),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
@@ -240,8 +293,9 @@ fun TahlilScreen(vm: MainViewModel) {
                             onClick = {
                                 showIndexSheet = false
                                 scope.launch {
-                                    // +2 accounts for hero banner & action row
-                                    listState.animateScrollToItem(index + 2)
+                                    // +3 on Tawassul tab (hero banner, khushushan field, action row); +2 otherwise
+                                    val headerOffset = if (selectedTab == 0) 3 else 2
+                                    listState.animateScrollToItem(index + headerOffset)
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),

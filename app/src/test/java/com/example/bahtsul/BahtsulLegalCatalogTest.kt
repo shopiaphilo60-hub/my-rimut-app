@@ -19,9 +19,9 @@ class BahtsulLegalCatalogTest {
     )
 
     @Test
-    fun fullCatalogExceeds200BooksAcrossAll12FanIlmuWithHonestStatuses() {
+    fun fullCatalogExceeds300BooksAcrossAll12FanIlmuWithHonestStatuses() {
         val entries = BahtsulLegalCatalogSeeder.allCatalogEntries
-        assertTrue("Full catalog must exceed 200 books, got ${entries.size}", entries.size > 200)
+        assertTrue("Full catalog must contain at least 300 books, got ${entries.size}", entries.size >= 300)
         assertEquals("Exact 12 fan ilmu required", 12, BahtsulFanIlmu.twelveFan.size)
 
         entries.forEach { e ->

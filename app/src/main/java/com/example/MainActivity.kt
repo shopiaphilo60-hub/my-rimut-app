@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.bahtsul.ai.configureAppCheck
 import com.example.data.cloud.AccountStatus
 import com.example.data.cloud.CloudUserProfile
 import com.example.data.cloud.signOutGoogle
@@ -46,7 +45,6 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             val app = application as MyRimutApp

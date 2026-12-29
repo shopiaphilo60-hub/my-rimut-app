@@ -877,20 +877,25 @@ fun DashboardScreen(
             SectionHeader("Modul Utama MY RIMUT", "Navigasi cepat ke seluruh layanan pesantren")
         }
         item {
-            val canOpenBahtsul = com.example.bahtsul.data.BahtsulAccessPolicy.canAccess(role, cloudProfile)
+            val canViewPustakaAndKalkulator = RoleAccess.canViewPustakaAndKalkulator(
+                role = role,
+                isAlsoUstaz = cloudProfile?.isAlsoUstaz == true
+            )
             val shortcuts = when (role) {
                 UserRole.WALI_SANTRI -> listOfNotNull(
                     QuickShortcut("Kirim Uang", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Penilaian", Icons.Outlined.Grading, Gold600, AppRoute.PENILAIAN),
                     QuickShortcut("Tagihan", Icons.Outlined.ReceiptLong, StatusDanger, AppRoute.KEUANGAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald800, AppRoute.PENGUMUMAN),
+                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald900, AppRoute.AL_QURAN),
+                    QuickShortcut("Al-Barzanji", Icons.Outlined.HistoryEdu, Gold700, AppRoute.BARZANJI),
+                    QuickShortcut("Tawassul & Tahlil", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
+                    QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold700, AppRoute.JADWAL_SHOLAT),
                     QuickShortcut("Kitab Anak", Icons.Outlined.MenuBook, Emerald700, AppRoute.KITAB_KUNING),
                     QuickShortcut("Absensi Anak", Icons.Outlined.FactCheck, StatusInfo, AppRoute.ABSENSI),
-                    QuickShortcut("Perizinan", Icons.Outlined.Badge, Gold600, AppRoute.PERIZINAN),
-                    QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold700, AppRoute.JADWAL_SHOLAT),
-                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
-                    QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
-                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Pustaka Kitab", Icons.Outlined.LocalLibrary, Emerald900, AppRoute.PUSTAKA_KITAB) else null,
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Kalkulator", Icons.Outlined.Calculate, Gold700, AppRoute.KALKULATOR_SYARIAH) else null,
                     QuickShortcut("Kajian", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI)
                 )
                 UserRole.ALUMNI -> listOfNotNull(
@@ -898,34 +903,41 @@ fun DashboardScreen(
                     QuickShortcut("Alumni", Icons.Outlined.WorkspacePremium, Emerald800, AppRoute.ALUMNI),
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
-                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
+                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald900, AppRoute.AL_QURAN),
+                    QuickShortcut("Al-Barzanji", Icons.Outlined.HistoryEdu, Gold700, AppRoute.BARZANJI),
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Pustaka Kitab", Icons.Outlined.LocalLibrary, Emerald900, AppRoute.PUSTAKA_KITAB) else null,
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Kalkulator", Icons.Outlined.Calculate, Gold700, AppRoute.KALKULATOR_SYARIAH) else null,
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
-                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Tawassul & Tahlil", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
                     QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     QuickShortcut("Kajian Islami", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI),
                     QuickShortcut("Quotes", Icons.Outlined.FormatQuote, Gold700, AppRoute.QUOTES),
-                    QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN),
-                    QuickShortcut("Pengaturan", Icons.Outlined.Settings, Emerald900, AppRoute.PENGATURAN)
+                    QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN)
                 )
                 UserRole.JAMAAH -> listOfNotNull(
                     QuickShortcut("Kirim Dana", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG),
                     QuickShortcut("Jama'ah", Icons.Outlined.Diversity3, Emerald800, AppRoute.JAMAAH),
                     QuickShortcut("Pembangunan", Icons.Outlined.AccountBalance, FundPembangunan, AppRoute.PEMBANGUNAN),
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald700, AppRoute.PENGUMUMAN),
-                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
+                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald900, AppRoute.AL_QURAN),
+                    QuickShortcut("Al-Barzanji", Icons.Outlined.HistoryEdu, Gold700, AppRoute.BARZANJI),
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Pustaka Kitab", Icons.Outlined.LocalLibrary, Emerald900, AppRoute.PUSTAKA_KITAB) else null,
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Kalkulator", Icons.Outlined.Calculate, Gold700, AppRoute.KALKULATOR_SYARIAH) else null,
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
-                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Tawassul & Tahlil", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
                     QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     QuickShortcut("Kajian Islami", Icons.Outlined.AutoStories, Emerald600, AppRoute.KAJIAN_ISLAMI),
                     QuickShortcut("Quotes", Icons.Outlined.FormatQuote, Gold700, AppRoute.QUOTES),
-                    QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN),
-                    QuickShortcut("Pengaturan", Icons.Outlined.Settings, Emerald900, AppRoute.PENGATURAN)
+                    QuickShortcut("Agenda", Icons.Outlined.Event, StatusInfo, AppRoute.KEGIATAN)
                 )
                 else -> listOfNotNull(
-                    if (canOpenBahtsul) QuickShortcut("Bahtsul AI", Icons.Outlined.ViewInAr, Emerald900, AppRoute.BAHTSUL_MASAIL) else null,
+                    QuickShortcut("Al-Qur'an", Icons.Outlined.ImportContacts, Emerald900, AppRoute.AL_QURAN),
+                    QuickShortcut("Al-Barzanji", Icons.Outlined.HistoryEdu, Gold700, AppRoute.BARZANJI),
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Pustaka Kitab", Icons.Outlined.LocalLibrary, Emerald800, AppRoute.PUSTAKA_KITAB) else null,
+                    if (canViewPustakaAndKalkulator) QuickShortcut("Kalkulator", Icons.Outlined.Calculate, Gold600, AppRoute.KALKULATOR_SYARIAH) else null,
                     QuickShortcut("Pengumuman", Icons.Outlined.Campaign, Emerald800, AppRoute.PENGUMUMAN),
                     QuickShortcut("Jadwal Sholat", Icons.Outlined.Mosque, Gold600, AppRoute.JADWAL_SHOLAT),
-                    QuickShortcut("Tahlil & Doa", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
+                    QuickShortcut("Tawassul & Tahlil", Icons.Outlined.MenuBook, Emerald800, AppRoute.TAHLIL),
                     QuickShortcut("Sholawat", Icons.Outlined.AutoAwesome, Gold600, AppRoute.SHOLAWAT),
                     if (RoleAccess.canViewKirimanUang(role)) QuickShortcut("Kirim Uang", Icons.Outlined.Payments, StatusSuccess, AppRoute.KIRIMAN_UANG) else null,
                     if (RoleAccess.canViewPenilaian(role)) QuickShortcut("Penilaian", Icons.Outlined.Grading, Gold700, AppRoute.PENILAIAN) else null,

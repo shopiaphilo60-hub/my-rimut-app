@@ -29,8 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.bahtsul.data.BahtsulAccessPolicy
-import com.example.bahtsul.ui.BahtsulMasailRoot
+import com.example.bahtsul.ui.PustakaKitabRoot
 import com.example.data.cloud.CloudUserProfile
 import com.example.data.model.AppRoute
 import com.example.data.model.RoleAccess
@@ -50,7 +49,10 @@ private data class NavMenuItem(
 )
 
 private fun visibleMenuItems(role: UserRole, cloudProfile: CloudUserProfile? = null): List<NavMenuItem> {
-    val canAccessBahtsul = BahtsulAccessPolicy.canAccess(role, cloudProfile)
+    val canViewPustakaAndKalkulator = RoleAccess.canViewPustakaAndKalkulator(
+        role = role,
+        isAlsoUstaz = cloudProfile?.isAlsoUstaz == true
+    )
     val all = listOf(
         NavMenuItem(AppRoute.DASHBOARD, Icons.Outlined.Dashboard, "Utama"),
         NavMenuItem(AppRoute.SANTRI, Icons.Outlined.Groups, "Pendidikan Pesantren"),
@@ -68,11 +70,14 @@ private fun visibleMenuItems(role: UserRole, cloudProfile: CloudUserProfile? = n
         NavMenuItem(AppRoute.ALUMNI, Icons.Outlined.WorkspacePremium, "Jejaring & Komunitas"),
         NavMenuItem(AppRoute.JAMAAH, Icons.Outlined.Diversity3, "Jejaring & Komunitas"),
         NavMenuItem(AppRoute.JADWAL_SHOLAT, Icons.Outlined.Mosque, "Ibadah & Dakwah"),
+        NavMenuItem(AppRoute.AL_QURAN, Icons.Outlined.ImportContacts, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.TAHLIL, Icons.Outlined.MenuBook, "Ibadah & Dakwah"),
+        NavMenuItem(AppRoute.BARZANJI, Icons.Outlined.HistoryEdu, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.SHOLAWAT, Icons.Outlined.AutoAwesome, "Ibadah & Dakwah"),
+        NavMenuItem(AppRoute.PUSTAKA_KITAB, Icons.Outlined.LocalLibrary, "Keilmuan Pesantren"),
+        NavMenuItem(AppRoute.KALKULATOR_SYARIAH, Icons.Outlined.Calculate, "Keilmuan Pesantren"),
         NavMenuItem(AppRoute.QUOTES, Icons.Outlined.FormatQuote, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KAJIAN_ISLAMI, Icons.Outlined.AutoStories, "Ibadah & Dakwah"),
-        NavMenuItem(AppRoute.BAHTSUL_MASAIL, Icons.Outlined.ViewInAr, "Ibadah & Dakwah"),
         NavMenuItem(AppRoute.KEGIATAN, Icons.Outlined.Event, "Sistem & Laporan"),
         NavMenuItem(AppRoute.PENGUMUMAN, Icons.Outlined.Campaign, "Sistem & Laporan"),
         NavMenuItem(AppRoute.EKSPLORASI_DATA, Icons.Outlined.ManageSearch, "Sistem & Laporan"),
@@ -86,11 +91,15 @@ private fun visibleMenuItems(role: UserRole, cloudProfile: CloudUserProfile? = n
             addAll(
                 listOf(
                     AppRoute.DASHBOARD, AppRoute.ALUMNI, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-                    AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
-                    AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
+                    AppRoute.JADWAL_SHOLAT, AppRoute.AL_QURAN, AppRoute.TAHLIL, AppRoute.BARZANJI,
+                    AppRoute.SHOLAWAT, AppRoute.QUOTES, AppRoute.KAJIAN_ISLAMI,
+                    AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
                 )
             )
-            if (canAccessBahtsul) add(AppRoute.BAHTSUL_MASAIL)
+            if (canViewPustakaAndKalkulator) {
+                add(AppRoute.PUSTAKA_KITAB)
+                add(AppRoute.KALKULATOR_SYARIAH)
+            }
         }
         return all.filter { it.route in allowed }
     }
@@ -100,11 +109,15 @@ private fun visibleMenuItems(role: UserRole, cloudProfile: CloudUserProfile? = n
             addAll(
                 listOf(
                     AppRoute.DASHBOARD, AppRoute.JAMAAH, AppRoute.KIRIMAN_UANG, AppRoute.PEMBANGUNAN,
-                    AppRoute.JADWAL_SHOLAT, AppRoute.TAHLIL, AppRoute.SHOLAWAT, AppRoute.QUOTES,
-                    AppRoute.KAJIAN_ISLAMI, AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
+                    AppRoute.JADWAL_SHOLAT, AppRoute.AL_QURAN, AppRoute.TAHLIL, AppRoute.BARZANJI,
+                    AppRoute.SHOLAWAT, AppRoute.QUOTES, AppRoute.KAJIAN_ISLAMI,
+                    AppRoute.KEGIATAN, AppRoute.PENGUMUMAN, AppRoute.PENGATURAN
                 )
             )
-            if (canAccessBahtsul) add(AppRoute.BAHTSUL_MASAIL)
+            if (canViewPustakaAndKalkulator) {
+                add(AppRoute.PUSTAKA_KITAB)
+                add(AppRoute.KALKULATOR_SYARIAH)
+            }
         }
         return all.filter { it.route in allowed }
     }
@@ -122,7 +135,8 @@ private fun visibleMenuItems(role: UserRole, cloudProfile: CloudUserProfile? = n
             AppRoute.JAMAAH -> RoleAccess.canViewJamaah(role)
             AppRoute.PENGGUNA -> RoleAccess.canManageUsers(role) || RoleAccess.canViewAuditLog(role)
             AppRoute.EKSPLORASI_DATA -> RoleAccess.canExploreAllData(role)
-            AppRoute.BAHTSUL_MASAIL -> canAccessBahtsul
+            AppRoute.PUSTAKA_KITAB -> canViewPustakaAndKalkulator
+            AppRoute.KALKULATOR_SYARIAH -> canViewPustakaAndKalkulator
             AppRoute.LAPORAN -> role != UserRole.WALI_SANTRI
             else -> true
         }
@@ -396,14 +410,13 @@ fun MyRimutRoot(vm: MainViewModel, cloudProfile: CloudUserProfile? = null, onSig
                                 currentRoute = AppRoute.KIRIMAN_UANG
                             }
                             AppRoute.JADWAL_SHOLAT -> PrayerScheduleScreen(vm)
+                            AppRoute.AL_QURAN -> QuranScreen(vm)
                             AppRoute.TAHLIL -> TahlilScreen(vm)
+                            AppRoute.BARZANJI -> BarzanjiScreen(vm)
                             AppRoute.SHOLAWAT -> SholawatScreen(vm)
-                            AppRoute.QUOTES -> QuotesScreen(vm)
-                            AppRoute.KAJIAN_ISLAMI -> KajianIslamiScreen(vm)
-                            AppRoute.BAHTSUL_MASAIL -> BahtsulMasailRoot(
+                            AppRoute.PUSTAKA_KITAB -> PustakaKitabRoot(
                                 role = role,
                                 profile = cloudProfile,
-                                allCloudUsers = allCloudUsers,
                                 onNotifyMain = { vm.showMessage(it) },
                                 onPushToKajian = { kitab, bidang, tingkatan, jenis, kelompok, ustaz, jadwal ->
                                     vm.addKitab(
@@ -422,6 +435,13 @@ fun MyRimutRoot(vm: MainViewModel, cloudProfile: CloudUserProfile? = null, onSig
                                     )
                                 }
                             )
+                            AppRoute.KALKULATOR_SYARIAH -> KalkulatorSyariahScreen(
+                                vm = vm,
+                                role = role,
+                                cloudProfile = cloudProfile
+                            )
+                            AppRoute.QUOTES -> QuotesScreen(vm)
+                            AppRoute.KAJIAN_ISLAMI -> KajianIslamiScreen(vm)
                             AppRoute.KEGIATAN -> KegiatanScreen(vm)
                             AppRoute.PENGUMUMAN -> PengumumanScreen(vm)
                             AppRoute.EKSPLORASI_DATA -> EksplorasiDataScreen(vm)

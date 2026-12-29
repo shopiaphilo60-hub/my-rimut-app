@@ -73,6 +73,14 @@ object RoleAccess {
     fun canDeleteData(role: UserRole): Boolean = role in adminSet
     fun canViewExecutiveStats(role: UserRole): Boolean = role in setOf(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.PIMPINAN)
     fun canExploreAllData(role: UserRole): Boolean = role in setOf(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.PIMPINAN)
+
+    /**
+     * Pustaka Kitab & Kalkulator Syariah (Zakat & Waris) are strictly hidden from
+     * Wali Santri and Jama'ah accounts unless they also hold the Ustaz dual-role flag.
+     */
+    fun canViewPustakaAndKalkulator(role: UserRole, isAlsoUstaz: Boolean = false): Boolean {
+        return isAlsoUstaz || (role != UserRole.WALI_SANTRI && role != UserRole.JAMAAH)
+    }
 }
 
 enum class FundType(val code: String, val label: String) {
@@ -159,11 +167,14 @@ enum class AppRoute(val route: String, val label: String) {
     ALUMNI("alumni", "Alumni Pesantren"),
     JAMAAH("jamaah", "Jama'ah Pesantren"),
     JADWAL_SHOLAT("jadwal_sholat", "Jadwal Sholat"),
-    TAHLIL("tahlil", "Tahlil & Doa"),
+    AL_QURAN("al_quran", "Al-Qur'an"),
+    TAHLIL("tahlil", "Tawassul & Tahlil"),
+    BARZANJI("barzanji", "Maulid Al-Barzanji"),
     SHOLAWAT("sholawat", "Sholawat"),
+    PUSTAKA_KITAB("pustaka_kitab", "Pustaka Kitab"),
+    KALKULATOR_SYARIAH("kalkulator_syariah", "Kalkulator Syariah"),
     QUOTES("quotes", "Quotes Islami"),
     KAJIAN_ISLAMI("kajian_islami", "Kajian Islami"),
-    BAHTSUL_MASAIL("bahtsul_masail", "Bahtsul Masail AI 3D"),
     KEGIATAN("kegiatan", "Kegiatan"),
     PENGUMUMAN("pengumuman", "Pengumuman"),
     EKSPLORASI_DATA("eksplorasi_data", "Eksplorasi Data"),
