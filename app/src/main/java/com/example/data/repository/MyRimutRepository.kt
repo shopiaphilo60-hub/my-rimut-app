@@ -802,13 +802,14 @@ class MyRimutRepository(private val db: MyRimutDatabase) {
     // Rekening Pesantren & Mutasi Auto-Sync
     suspend fun addRekening(actor: UserAccount, item: RekeningPesantren): Result<Unit> = runCatching {
         require(RoleAccess.canVerifyKirimanUang(UserRole.fromCode(actor.roleCode))) {
-            "Hanya Super Admin dan Admin yang dapat menambah rekening."
+            "Hanya Super Admin dan Admin yang dapat menambah rekening atau e-wallet."
         }
         require(item.namaBank.isNotBlank() && item.nomorRekening.isNotBlank() && item.atasNama.isNotBlank()) {
-            "Nama bank, nomor rekening, dan atas nama wajib diisi."
+            "Nama bank/e-wallet, nomor rekening/HP, dan atas nama wajib diisi."
         }
-        fin.insertRekening(item)
-        log(actor, "Rekening", "TAMBAH", "${item.namaBank} • ${item.nomorRekening} (${item.peruntukan})")
+        val normalized = item.copy(tipeAkun = RekeningChannels.resolveTipeAkun(item.namaBank, item.tipeAkun))
+        fin.insertRekening(normalized)
+        log(actor, "Rekening", "TAMBAH", "[${normalized.tipeAkun}] ${normalized.namaBank} • ${normalized.nomorRekening} (${normalized.peruntukan})")
     }
 
     suspend fun updateRekening(
@@ -818,16 +819,18 @@ class MyRimutRepository(private val db: MyRimutDatabase) {
         nomorRekening: String,
         atasNama: String,
         peruntukan: String,
-        catatan: String
+        catatan: String,
+        tipeAkun: String = existing.tipeAkun
     ): Result<Unit> = runCatching {
         require(RoleAccess.canVerifyKirimanUang(UserRole.fromCode(actor.roleCode))) {
-            "Hanya Super Admin dan Admin yang dapat mengubah rekening."
+            "Hanya Super Admin dan Admin yang dapat mengubah rekening atau e-wallet."
         }
         val bank = namaBank.trim()
         val nomor = nomorRekening.trim()
         val owner = atasNama.trim()
+        val resolvedType = RekeningChannels.resolveTipeAkun(bank, tipeAkun)
         require(bank.isNotBlank() && nomor.isNotBlank() && owner.isNotBlank()) {
-            "Nama bank, nomor rekening, dan atas nama wajib diisi."
+            "Nama bank/e-wallet, nomor rekening/HP, dan atas nama wajib diisi."
         }
         fin.updateRekening(
             id = existing.id,
@@ -835,13 +838,14 @@ class MyRimutRepository(private val db: MyRimutDatabase) {
             nomorRekening = nomor,
             atasNama = owner,
             peruntukan = peruntukan,
-            catatan = catatan.trim()
+            catatan = catatan.trim(),
+            tipeAkun = resolvedType
         )
         log(
             actor,
             "Rekening",
             "UBAH",
-            "${existing.namaBank} ${existing.nomorRekening} -> $bank • $nomor ($peruntukan)"
+            "${existing.namaBank} ${existing.nomorRekening} -> [$resolvedType] $bank • $nomor ($peruntukan)"
         )
     }
 

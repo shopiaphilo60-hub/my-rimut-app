@@ -448,10 +448,11 @@ data class RekeningPesantren(
     val namaBank: String,
     val nomorRekening: String,
     val atasNama: String,
-    val peruntukan: String = "Semua", // Semua / Kirim Uang Anak / Zakat / Shodaqoh
+    val peruntukan: String = "Semua", // Semua / Uang Bulanan / Uang Jajan / Zakat / Shodaqoh (legacy: Kirim Uang Anak)
     val saldoTercatat: Long = 0,
     val catatan: String = "",
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val tipeAkun: String = "Bank" // Bank / E-Wallet
 )
 
 @Entity(tableName = "mutasi_rekening")

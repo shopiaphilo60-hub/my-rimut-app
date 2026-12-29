@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.model.RekeningChannels
 import com.example.data.model.RekeningPesantren
 import com.example.data.model.Santri
 import com.example.ui.theme.*
@@ -183,8 +184,9 @@ fun MultiChildKirimanDialog(
 
                 // Destination account
                 if (rekeningList.isNotEmpty()) {
-                    Text("Rekening Tujuan Pesantren", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Rekening / E-Wallet Tujuan Pesantren", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     rekeningList.forEach { rek ->
+                        val isWallet = RekeningChannels.isEWallet(rek.namaBank, rek.tipeAkun)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -193,10 +195,13 @@ fun MultiChildKirimanDialog(
                                 selected = selectedRekening?.id == rek.id,
                                 onClick = {
                                     selectedRekening = rek
-                                    metode = "Transfer ${rek.namaBank}"
+                                    metode = RekeningChannels.paymentMethodLabel(rek.namaBank, rek.tipeAkun)
                                 }
                             )
-                            Text("${rek.namaBank} • ${rek.nomorRekening} (${rek.atasNama})", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "${if (isWallet) "[E-Wallet] " else ""}${rek.namaBank} (${rek.peruntukan}) • ${rek.nomorRekening} (${rek.atasNama})",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 }

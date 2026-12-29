@@ -386,6 +386,7 @@ object CloudPayloadMapper {
         sanitizeFirestoreId("rek_${r.namaBank.take(16)}_${r.nomorRekening.filter { it.isDigit() }.ifBlank { r.nomorRekening }}")
 
     fun toRecord(r: RekeningPesantren, ownerUid: String, updatedBy: String): CloudOperationalRecord {
+        val resolvedType = com.example.data.model.RekeningChannels.resolveTipeAkun(r.namaBank, r.tipeAkun)
         val json = JSONObject().apply {
             put("namaBank", r.namaBank)
             put("nomorRekening", r.nomorRekening)
@@ -394,6 +395,7 @@ object CloudPayloadMapper {
             put("saldoTercatat", r.saldoTercatat)
             put("catatan", r.catatan)
             put("isActive", r.isActive)
+            put("tipeAkun", resolvedType)
         }.toString()
         return CloudOperationalRecord(
             docKey = rekeningKey(r),
@@ -414,6 +416,7 @@ object CloudPayloadMapper {
         val bank = json.optString("namaBank").trim()
         val nomor = json.optString("nomorRekening").trim()
         if (bank.isBlank() || nomor.isBlank()) return null
+        val resolvedType = com.example.data.model.RekeningChannels.resolveTipeAkun(bank, json.optString("tipeAkun"))
         return RekeningPesantren(
             namaBank = bank,
             nomorRekening = nomor,
@@ -421,7 +424,8 @@ object CloudPayloadMapper {
             peruntukan = json.optString("peruntukan").ifBlank { rec.category.ifBlank { "Semua" } },
             saldoTercatat = json.optLong("saldoTercatat", rec.nominal),
             catatan = json.optString("catatan"),
-            isActive = json.optBoolean("isActive", rec.status != "Nonaktif")
+            isActive = json.optBoolean("isActive", rec.status != "Nonaktif"),
+            tipeAkun = resolvedType
         )
     }
 

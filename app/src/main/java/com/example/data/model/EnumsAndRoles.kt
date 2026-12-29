@@ -108,6 +108,67 @@ object SantriFinanceHelper {
     fun isKeuanganSantri(keperluan: String): Boolean = keperluan == "Kirim Uang Anak"
 }
 
+object RekeningChannels {
+    const val TIPE_BANK = "Bank"
+    const val TIPE_EWALLET = "E-Wallet"
+    val tipeAkunOptions: List<String> = listOf(TIPE_BANK, TIPE_EWALLET)
+
+    val bankPresets: List<String> = listOf("BSI", "BRI", "Mandiri", "BCA", "BNI", "BJB", "BTN", "Muamalat")
+    val eWalletPresets: List<String> = listOf("DANA", "GoPay", "OVO", "ShopeePay", "LinkAja", "QRIS")
+
+    const val PERUNTUKAN_SEMUA = "Semua"
+    const val PERUNTUKAN_BULANAN = SantriFinanceHelper.KATEGORI_BULANAN // "Uang Bulanan"
+    const val PERUNTUKAN_JAJAN = SantriFinanceHelper.KATEGORI_JAJAN // "Uang Jajan"
+    const val PERUNTUKAN_ZAKAT = "Zakat"
+    const val PERUNTUKAN_SHODAQOH = "Shodaqoh"
+    const val PERUNTUKAN_ANAK_LEGACY = "Kirim Uang Anak"
+
+    val peruntukanOptions: List<String> = listOf(
+        PERUNTUKAN_SEMUA,
+        PERUNTUKAN_BULANAN,
+        PERUNTUKAN_JAJAN,
+        PERUNTUKAN_ZAKAT,
+        PERUNTUKAN_SHODAQOH
+    )
+
+    fun isEWallet(namaProvider: String, tipeAkun: String = ""): Boolean {
+        if (tipeAkun.equals(TIPE_EWALLET, ignoreCase = true)) return true
+        val clean = namaProvider.trim()
+        return eWalletPresets.any { clean.equals(it, ignoreCase = true) || clean.contains(it, ignoreCase = true) }
+    }
+
+    fun resolveTipeAkun(namaProvider: String, tipeAkun: String = ""): String =
+        if (isEWallet(namaProvider, tipeAkun)) TIPE_EWALLET else TIPE_BANK
+
+    fun paymentMethodLabel(namaProvider: String, tipeAkun: String = ""): String =
+        if (isEWallet(namaProvider, tipeAkun)) "E-Wallet $namaProvider" else "Transfer $namaProvider"
+
+    fun matchesPurpose(
+        rekeningPeruntukan: String,
+        keperluan: String,
+        jenisAnak: String? = null
+    ): Boolean {
+        val rp = rekeningPeruntukan.trim()
+        if (rp.isBlank() || rp.equals(PERUNTUKAN_SEMUA, ignoreCase = true)) return true
+        return when (keperluan) {
+            "Zakat" -> rp.equals(PERUNTUKAN_ZAKAT, ignoreCase = true)
+            "Shodaqoh" -> rp.equals(PERUNTUKAN_SHODAQOH, ignoreCase = true)
+            "Kirim Uang Anak" -> {
+                if (jenisAnak.isNullOrBlank()) {
+                    rp.equals(PERUNTUKAN_BULANAN, ignoreCase = true) ||
+                        rp.equals(PERUNTUKAN_JAJAN, ignoreCase = true) ||
+                        rp.equals(PERUNTUKAN_ANAK_LEGACY, ignoreCase = true)
+                } else {
+                    val classified = SantriFinanceHelper.classifyJenis(jenisAnak)
+                    rp.equals(classified, ignoreCase = true) ||
+                        rp.equals(PERUNTUKAN_ANAK_LEGACY, ignoreCase = true)
+                }
+            }
+            else -> rp.equals(keperluan, ignoreCase = true)
+        }
+    }
+}
+
 data class IndonesianCity(
     val province: String,
     val city: String,

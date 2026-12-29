@@ -105,7 +105,7 @@ interface FinanceDao {
 
     @Query(
         "UPDATE rekening_pesantren SET namaBank = :namaBank, nomorRekening = :nomorRekening, " +
-            "atasNama = :atasNama, peruntukan = :peruntukan, catatan = :catatan WHERE id = :id"
+            "atasNama = :atasNama, peruntukan = :peruntukan, catatan = :catatan, tipeAkun = :tipeAkun WHERE id = :id"
     )
     suspend fun updateRekening(
         id: Int,
@@ -113,7 +113,8 @@ interface FinanceDao {
         nomorRekening: String,
         atasNama: String,
         peruntukan: String,
-        catatan: String
+        catatan: String,
+        tipeAkun: String
     )
 
     @Query("UPDATE rekening_pesantren SET isActive = :active WHERE id = :id")

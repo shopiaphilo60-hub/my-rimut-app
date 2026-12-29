@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.data.model.KirimanUang
 import com.example.data.model.MutasiRekening
+import com.example.data.model.RekeningChannels
 import com.example.data.model.RekeningPesantren
 import com.example.data.model.RoleAccess
 import com.example.data.model.SantriFinanceHelper
@@ -49,10 +50,17 @@ import com.example.util.ProofStorageHelper
 
 private fun keperluanBadgeColors(keperluan: String): Pair<Color, Color> {
     return when (keperluan) {
-        "Zakat" -> FundZakat.copy(alpha = 0.14f) to FundZakat
-        "Shodaqoh" -> Gold50 to Gold700
+        RekeningChannels.PERUNTUKAN_ZAKAT -> FundZakat.copy(alpha = 0.14f) to FundZakat
+        RekeningChannels.PERUNTUKAN_SHODAQOH -> FundShodaqoh.copy(alpha = 0.14f) to FundShodaqoh
+        RekeningChannels.PERUNTUKAN_JAJAN -> Gold50 to Gold700
+        RekeningChannels.PERUNTUKAN_BULANAN -> Emerald50 to Emerald800
+        RekeningChannels.PERUNTUKAN_ANAK_LEGACY -> StatusInfoBg to StatusInfo
         else -> Emerald50 to Emerald800
     }
+}
+
+private fun accountTypeBadgeColors(isEWallet: Boolean): Pair<Color, Color> {
+    return if (isEWallet) StatusInfoBg to StatusInfo else Emerald50 to Emerald800
 }
 
 private fun copyAccountNumber(context: Context, label: String, number: String, onDone: () -> Unit) {
@@ -118,8 +126,9 @@ fun KirimanUangScreen(vm: MainViewModel) {
     }
 
     val senderRekeningPreview = remember(activeRekening, allowedKeperluanOptions) {
-        activeRekening.filter { it.peruntukan == "Semua" || it.peruntukan in allowedKeperluanOptions }
-            .ifEmpty { activeRekening }
+        activeRekening.filter { rek ->
+            allowedKeperluanOptions.any { opt -> RekeningChannels.matchesPurpose(rek.peruntukan, opt) }
+        }.ifEmpty { activeRekening }
     }
 
     var tab by remember { mutableStateOf(0) }
@@ -372,17 +381,19 @@ fun KirimanUangScreen(vm: MainViewModel) {
                     if (!showRekeningTab && senderRekeningPreview.isNotEmpty()) {
                         item(key = "header_rek_sender") {
                             SectionHeader(
-                                "Rekening Resmi Tujuan",
-                                "Transfer sesuai keperluan lalu lampirkan bukti pengiriman"
+                                "Rekening & E-Wallet Resmi Tujuan",
+                                "Uang Bulanan, Uang Jajan, Zakat & Shodaqoh memiliki tujuan terpisah"
                             )
                         }
                         item(key = "row_rek_sender") {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(senderRekeningPreview, key = { "rekp_${it.id}" }) { rek ->
                                     val (kpBg, kpFg) = keperluanBadgeColors(rek.peruntukan)
+                                    val isWallet = RekeningChannels.isEWallet(rek.namaBank, rek.tipeAkun)
+                                    val (tpBg, tpFg) = accountTypeBadgeColors(isWallet)
                                     ElevatedCard(
                                         shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier.width(248.dp)
+                                        modifier = Modifier.width(268.dp)
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(12.dp),
@@ -393,14 +404,26 @@ fun KirimanUangScreen(vm: MainViewModel) {
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(
-                                                    rek.namaBank,
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Emerald800
-                                                )
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        if (isWallet) Icons.Outlined.AccountBalanceWallet else Icons.Outlined.AccountBalance,
+                                                        contentDescription = null,
+                                                        tint = tpFg,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Text(
+                                                        rek.namaBank,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Emerald800
+                                                    )
+                                                }
                                                 StatusPill(rek.peruntukan, kpBg, kpFg)
                                             }
+                                            StatusPill(if (isWallet) "E-Wallet" else "Bank", tpBg, tpFg)
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
@@ -421,15 +444,16 @@ fun KirimanUangScreen(vm: MainViewModel) {
                                                 }
                                                 IconButton(
                                                     onClick = {
-                                                        copyAccountNumber(context, "No. Rekening ${rek.namaBank}", rek.nomorRekening) {
-                                                            vm.showMessage("Nomor rekening ${rek.namaBank} disalin.")
+                                                        val label = if (isWallet) "Nomor E-Wallet ${rek.namaBank}" else "No. Rekening ${rek.namaBank}"
+                                                        copyAccountNumber(context, label, rek.nomorRekening) {
+                                                            vm.showMessage("$label disalin.")
                                                         }
                                                     },
                                                     modifier = Modifier.testTag("copy_rek_sender_${rek.id}")
                                                 ) {
                                                     Icon(
                                                         Icons.Outlined.ContentCopy,
-                                                        contentDescription = "Salin nomor rekening ${rek.namaBank}",
+                                                        contentDescription = "Salin nomor ${rek.namaBank}",
                                                         tint = Emerald800,
                                                         modifier = Modifier.size(20.dp)
                                                     )
@@ -731,8 +755,8 @@ fun KirimanUangScreen(vm: MainViewModel) {
         RekeningFormDialog(
             existing = null,
             onDismiss = { showAddRekeningDialog = false },
-            onSave = { bank, nomor, atasNama, peruntukan, catatan ->
-                vm.addRekening(bank, nomor, atasNama, peruntukan, catatan)
+            onSave = { bank, nomor, atasNama, peruntukan, catatan, tipeAkun ->
+                vm.addRekening(bank, nomor, atasNama, peruntukan, catatan, tipeAkun)
                 showAddRekeningDialog = false
             }
         )
@@ -742,8 +766,8 @@ fun KirimanUangScreen(vm: MainViewModel) {
         RekeningFormDialog(
             existing = rek,
             onDismiss = { editRekeningTarget = null },
-            onSave = { bank, nomor, atasNama, peruntukan, catatan ->
-                vm.updateRekening(rek, bank, nomor, atasNama, peruntukan, catatan)
+            onSave = { bank, nomor, atasNama, peruntukan, catatan, tipeAkun ->
+                vm.updateRekening(rek, bank, nomor, atasNama, peruntukan, catatan, tipeAkun)
                 editRekeningTarget = null
             }
         )
@@ -1075,8 +1099,20 @@ private fun RekeningDanMutasiTab(
     modifier: Modifier = Modifier
 ) {
     val activeCount = rekeningList.count { it.isActive }
+    val bankCount = rekeningList.count { !RekeningChannels.isEWallet(it.namaBank, it.tipeAkun) }
+    val eWalletCount = rekeningList.count { RekeningChannels.isEWallet(it.namaBank, it.tipeAkun) }
     val totalSaldo = rekeningList.sumOf { it.saldoTercatat }
     val cocokCount = mutasiList.count { it.statusCocok == "Otomatis Cocok" }
+    var filterAkun by remember { mutableStateOf("Semua") }
+
+    val filteredRekening = remember(rekeningList, filterAkun) {
+        when (filterAkun) {
+            "Semua" -> rekeningList
+            RekeningChannels.TIPE_BANK -> rekeningList.filter { !RekeningChannels.isEWallet(it.namaBank, it.tipeAkun) }
+            RekeningChannels.TIPE_EWALLET -> rekeningList.filter { RekeningChannels.isEWallet(it.namaBank, it.tipeAkun) }
+            else -> rekeningList.filter { it.peruntukan.equals(filterAkun, ignoreCase = true) }
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -1092,7 +1128,7 @@ private fun RekeningDanMutasiTab(
                 ) {
                     Icon(Icons.Outlined.Sync, contentDescription = null, tint = StatusInfo, modifier = Modifier.size(18.dp))
                     Text(
-                        "Konfirmasi otomatis mencocokkan transfer dengan mutasi rekening yang dicatat/disinkronkan Super Admin & Admin Terpadu di aplikasi (belum terhubung ke API bank langsung).",
+                        "Konfirmasi otomatis mencocokkan transfer dengan mutasi rekening/e-wallet yang dicatat/disinkronkan Super Admin & Admin Terpadu di aplikasi (belum terhubung ke API bank/e-wallet langsung).",
                         style = MaterialTheme.typography.labelSmall,
                         color = StatusInfo
                     )
@@ -1103,9 +1139,9 @@ private fun RekeningDanMutasiTab(
         item(key = "stat_rekening") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RimutStatCard(
-                    "Rekening Aktif",
+                    "Akun Aktif",
                     activeCount.toString(),
-                    "Dari ${rekeningList.size} rekening terdaftar",
+                    "$bankCount Bank • $eWalletCount E-Wallet",
                     Icons.Outlined.AccountBalance,
                     Emerald800,
                     Modifier.weight(1f)
@@ -1130,7 +1166,7 @@ private fun RekeningDanMutasiTab(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Tambah Rekening", maxLines = 1)
+                        Text("Tambah Akun", maxLines = 1)
                     }
                     FilledTonalButton(
                         onClick = onRecordMutasi,
@@ -1146,22 +1182,46 @@ private fun RekeningDanMutasiTab(
 
         item(key = "header_daftar_rek") {
             SectionHeader(
-                "Daftar Rekening Resmi Pesantren",
-                "Ditampilkan otomatis pada formulir Kirim Uang sesuai peruntukan"
+                "Rekening Bank & E-Wallet Resmi",
+                "Terpisah antara Uang Bulanan, Uang Jajan, Zakat, dan Shodaqoh"
             )
         }
 
-        if (rekeningList.isEmpty()) {
+        item(key = "filter_rekening_chips") {
+            val filters = listOf(
+                "Semua",
+                RekeningChannels.TIPE_BANK,
+                RekeningChannels.TIPE_EWALLET,
+                RekeningChannels.PERUNTUKAN_BULANAN,
+                RekeningChannels.PERUNTUKAN_JAJAN,
+                RekeningChannels.PERUNTUKAN_ZAKAT,
+                RekeningChannels.PERUNTUKAN_SHODAQOH
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filters, key = { "frek_$it" }) { f ->
+                    FilterChip(
+                        selected = filterAkun == f,
+                        onClick = { filterAkun = f },
+                        label = { Text(f) },
+                        modifier = Modifier.testTag("filter_rek_${f.lowercase().replace(" ", "_").replace("-", "")}")
+                    )
+                }
+            }
+        }
+
+        if (filteredRekening.isEmpty()) {
             item(key = "empty_rekening") {
                 EmptyStateCard(
-                    "Belum Ada Rekening Resmi",
-                    "Tambahkan rekening resmi pesantren agar pengirim memilih tujuan transfer yang benar.",
-                    Icons.Outlined.AccountBalance
+                    if (rekeningList.isEmpty()) "Belum Ada Rekening / E-Wallet" else "Tidak Ada Akun pada Filter Ini",
+                    if (rekeningList.isEmpty()) "Tambahkan rekening bank (BSI/BRI/BCA/dll.) atau e-wallet (DANA/GoPay/OVO/dll.) sesuai peruntukan Uang Bulanan, Uang Jajan, Zakat, atau Shodaqoh." else "Ubah filter di atas untuk melihat akun pembayaran lainnya.",
+                    Icons.Outlined.AccountBalanceWallet
                 )
             }
         } else {
-            items(rekeningList, key = { "rek_${it.id}" }) { rek ->
+            items(filteredRekening, key = { "rek_${it.id}" }) { rek ->
                 val (kpBg, kpFg) = keperluanBadgeColors(rek.peruntukan)
+                val isWallet = RekeningChannels.isEWallet(rek.namaBank, rek.tipeAkun)
+                val (tpBg, tpFg) = accountTypeBadgeColors(isWallet)
                 ElevatedCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -1169,13 +1229,27 @@ private fun RekeningDanMutasiTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    if (isWallet) Icons.Outlined.AccountBalanceWallet else Icons.Outlined.AccountBalance,
+                                    contentDescription = null,
+                                    tint = tpFg,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Text(rek.namaBank, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Emerald800)
-                                StatusPill(rek.peruntukan, kpBg, kpFg)
+                                StatusPill(if (isWallet) "E-Wallet" else "Bank", tpBg, tpFg)
                             }
                             val stBg = if (rek.isActive) StatusSuccess.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant
                             val stFg = if (rek.isActive) StatusSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                             StatusPill(if (rek.isActive) "Aktif" else "Nonaktif", stBg, stFg)
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            StatusPill("Peruntukan: ${rek.peruntukan}", kpBg, kpFg)
                         }
 
                         Row(
@@ -1193,7 +1267,7 @@ private fun RekeningDanMutasiTab(
                             ) {
                                 Icon(
                                     Icons.Outlined.ContentCopy,
-                                    contentDescription = "Salin nomor rekening ${rek.namaBank}",
+                                    contentDescription = "Salin nomor ${if (isWallet) "e-wallet" else "rekening"} ${rek.namaBank}",
                                     tint = Emerald800,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -1398,9 +1472,11 @@ private fun KirimUangFormDialog(
     var catatan by remember { mutableStateOf("") }
     var proofUri by remember { mutableStateOf("") }
 
-    val matchingRekening = remember(activeRekening, keperluan) {
-        activeRekening.filter { it.peruntukan == "Semua" || it.peruntukan == keperluan }
-            .ifEmpty { activeRekening }
+    val matchingRekening = remember(activeRekening, keperluan, jenisAnak) {
+        val jenisParam = if (keperluan == "Kirim Uang Anak") jenisAnak else null
+        activeRekening.filter {
+            RekeningChannels.matchesPurpose(it.peruntukan, keperluan, jenisParam)
+        }.ifEmpty { activeRekening }
     }
 
     LaunchedEffect(matchingRekening) {
@@ -1523,17 +1599,20 @@ private fun KirimUangFormDialog(
                 }
 
                 if (matchingRekening.isNotEmpty()) {
-                    Text("Rekening Resmi Tujuan:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("Rekening / E-Wallet Resmi Tujuan:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(matchingRekening, key = { "dlg_rek_${it.id}" }) { rek ->
+                            val isWallet = RekeningChannels.isEWallet(rek.namaBank, rek.tipeAkun)
                             FilterChip(
                                 selected = selectedRekening?.id == rek.id,
                                 onClick = { selectedRekId = rek.id },
-                                label = { Text(rek.namaBank) }
+                                label = { Text(if (isWallet) "${rek.namaBank} (E-Wallet)" else rek.namaBank) }
                             )
                         }
                     }
                     selectedRekening?.let { rek ->
+                        val isWallet = RekeningChannels.isEWallet(rek.namaBank, rek.tipeAkun)
+                        val (kpBg, kpFg) = keperluanBadgeColors(rek.peruntukan)
                         Surface(shape = RoundedCornerShape(12.dp), color = Emerald50, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
@@ -1541,8 +1620,16 @@ private fun KirimUangFormDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${rek.namaBank} • ${rek.peruntukan}", style = MaterialTheme.typography.labelSmall, color = Emerald900)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "${if (isWallet) "E-Wallet" else "Bank"} ${rek.namaBank}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Emerald900
+                                            )
+                                            StatusPill(rek.peruntukan, kpBg, kpFg)
+                                        }
                                         Text(rek.nomorRekening, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Emerald800)
                                         Text("a.n. ${rek.atasNama}", style = MaterialTheme.typography.labelSmall, color = Emerald900)
                                     }
@@ -1552,14 +1639,14 @@ private fun KirimUangFormDialog(
                                     ) {
                                         Icon(
                                             Icons.Outlined.ContentCopy,
-                                            contentDescription = "Salin nomor rekening ${rek.namaBank}",
+                                            contentDescription = "Salin nomor ${rek.namaBank}",
                                             tint = Emerald800,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                                 Text(
-                                    "Jika dana sudah tercatat masuk mutasi rekening ini, status langsung terkonfirmasi otomatis.",
+                                    "Jika dana sudah tercatat masuk mutasi akun ini, status langsung terkonfirmasi otomatis.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = StatusInfo
                                 )
@@ -1569,7 +1656,10 @@ private fun KirimUangFormDialog(
                 } else {
                     Text("Metode Pengiriman:", style = MaterialTheme.typography.labelMedium)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(listOf("Transfer BSI", "Transfer BRI", "Transfer BCA", "Transfer Mandiri", "Tunai"), key = { "mtd_$it" }) { m ->
+                        items(
+                            listOf("Transfer BSI", "Transfer BRI", "Transfer BCA", "Transfer Mandiri", "DANA", "GoPay", "OVO", "ShopeePay", "LinkAja", "Tunai"),
+                            key = { "mtd_$it" }
+                        ) { m ->
                             FilterChip(selected = metodeManual == m, onClick = { metodeManual = m }, label = { Text(m) })
                         }
                     }
@@ -1621,7 +1711,9 @@ private fun KirimUangFormDialog(
                         else -> jenisAnak
                     }
                     val targetSantri = if (keperluan == "Kirim Uang Anak") sendCandidates[selectedIdx] else null
-                    val finalMetode = selectedRekening?.let { "Transfer ${it.namaBank}" } ?: metodeManual
+                    val finalMetode = selectedRekening?.let {
+                        RekeningChannels.paymentMethodLabel(it.namaBank, it.tipeAkun)
+                    } ?: metodeManual
                     onSubmit(
                         keperluan,
                         targetSantri,
@@ -1646,54 +1738,133 @@ private fun KirimUangFormDialog(
 private fun RekeningFormDialog(
     existing: RekeningPesantren?,
     onDismiss: () -> Unit,
-    onSave: (bank: String, nomor: String, atasNama: String, peruntukan: String, catatan: String) -> Unit
+    onSave: (bank: String, nomor: String, atasNama: String, peruntukan: String, catatan: String, tipeAkun: String) -> Unit
 ) {
     val isEdit = existing != null
+    var tipeAkun by remember(existing?.id) {
+        mutableStateOf(
+            if (existing != null) RekeningChannels.resolveTipeAkun(existing.namaBank, existing.tipeAkun)
+            else RekeningChannels.TIPE_BANK
+        )
+    }
+    val isWallet = tipeAkun == RekeningChannels.TIPE_EWALLET
+    val providerPresets = if (isWallet) RekeningChannels.eWalletPresets else RekeningChannels.bankPresets
+
     var namaBank by remember(existing?.id) { mutableStateOf(existing?.namaBank ?: "BSI") }
     var nomorRek by remember(existing?.id) { mutableStateOf(existing?.nomorRekening.orEmpty()) }
     var atasNama by remember(existing?.id) { mutableStateOf(existing?.atasNama ?: "Ponpes Riyadlul Muttaqien") }
-    var peruntukan by remember(existing?.id) { mutableStateOf(existing?.peruntukan ?: "Semua") }
+    var peruntukan by remember(existing?.id) {
+        mutableStateOf(
+            when (existing?.peruntukan) {
+                null -> RekeningChannels.PERUNTUKAN_BULANAN
+                RekeningChannels.PERUNTUKAN_ANAK_LEGACY -> RekeningChannels.PERUNTUKAN_BULANAN
+                else -> existing.peruntukan
+            }
+        )
+    }
     var catatan by remember(existing?.id) { mutableStateOf(existing?.catatan.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) "Ubah Rekening Resmi" else "Tambah Rekening Resmi") },
+        title = { Text(if (isEdit) "Ubah Rekening / E-Wallet" else "Tambah Rekening / E-Wallet") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Pilih / Ketik Bank:", style = MaterialTheme.typography.labelMedium)
+                Text("Jenis Akun Pembayaran:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RekeningChannels.tipeAkunOptions.forEach { t ->
+                        FilterChip(
+                            selected = tipeAkun == t,
+                            onClick = {
+                                tipeAkun = t
+                                val presets = if (t == RekeningChannels.TIPE_EWALLET) {
+                                    RekeningChannels.eWalletPresets
+                                } else {
+                                    RekeningChannels.bankPresets
+                                }
+                                if (namaBank !in presets) {
+                                    namaBank = presets.first()
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (t == RekeningChannels.TIPE_EWALLET) Icons.Outlined.AccountBalanceWallet else Icons.Outlined.AccountBalance,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text(t) },
+                            modifier = Modifier.weight(1f).testTag("chip_tipe_akun_${t.lowercase().replace("-", "")}")
+                        )
+                    }
+                }
+
+                Text(
+                    if (isWallet) "Pilih / Ketik E-Wallet:" else "Pilih / Ketik Bank:",
+                    style = MaterialTheme.typography.labelMedium
+                )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("BSI", "BRI", "Mandiri", "BCA", "BNI", "BJB"), key = { "bk_$it" }) { b ->
-                        FilterChip(selected = namaBank == b, onClick = { namaBank = b }, label = { Text(b) })
+                    items(providerPresets, key = { "bk_$it" }) { b ->
+                        FilterChip(
+                            selected = namaBank.equals(b, ignoreCase = true),
+                            onClick = { namaBank = b },
+                            label = { Text(b) },
+                            modifier = Modifier.testTag("preset_provider_${b.lowercase()}")
+                        )
                     }
                 }
                 OutlinedTextField(
                     value = namaBank,
                     onValueChange = { namaBank = it },
-                    label = { Text("Nama Bank") },
+                    label = { Text(if (isWallet) "Nama E-Wallet (DANA / GoPay / dll.)" else "Nama Bank") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("input_nama_bank")
                 )
                 OutlinedTextField(
                     value = nomorRek,
-                    onValueChange = { nomorRek = it.filter { ch -> ch.isDigit() || ch == '-' || ch == ' ' } },
-                    label = { Text("Nomor Rekening") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    onValueChange = { nomorRek = it.filter { ch -> ch.isDigit() || ch == '-' || ch == ' ' || ch == '+' } },
+                    label = { Text(if (isWallet) "Nomor HP / ID E-Wallet" else "Nomor Rekening") },
+                    keyboardOptions = KeyboardOptions(keyboardType = if (isWallet) KeyboardType.Phone else KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("input_nomor_rekening")
                 )
                 OutlinedTextField(
                     value = atasNama,
                     onValueChange = { atasNama = it },
-                    label = { Text("Atas Nama Rekening") },
+                    label = { Text(if (isWallet) "Atas Nama Akun E-Wallet" else "Atas Nama Rekening") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("input_atas_nama")
                 )
-                Text("Peruntukan Rekening:", style = MaterialTheme.typography.labelMedium)
+
+                Text("Peruntukan Akun (Terpisah):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("Semua", "Kirim Uang Anak", "Zakat", "Shodaqoh"), key = { "pr_$it" }) { p ->
-                        FilterChip(selected = peruntukan == p, onClick = { peruntukan = p }, label = { Text(p) })
+                    items(RekeningChannels.peruntukanOptions, key = { "pr_$it" }) { p ->
+                        FilterChip(
+                            selected = peruntukan == p,
+                            onClick = { peruntukan = p },
+                            label = { Text(p) },
+                            modifier = Modifier.testTag("chip_peruntukan_${p.lowercase().replace(" ", "_")}")
+                        )
                     }
                 }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (peruntukan == RekeningChannels.PERUNTUKAN_JAJAN) Gold50 else Emerald50,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = when (peruntukan) {
+                            RekeningChannels.PERUNTUKAN_BULANAN -> "Khusus menerima pembayaran Uang Bulanan / SPP santri."
+                            RekeningChannels.PERUNTUKAN_JAJAN -> "Khusus menerima kiriman Uang Jajan santri (terpisah dari Uang Bulanan)."
+                            RekeningChannels.PERUNTUKAN_ZAKAT -> "Khusus menampung penerimaan Dana Zakat."
+                            RekeningChannels.PERUNTUKAN_SHODAQOH -> "Khusus menampung penerimaan Dana Shodaqoh & Wakaf."
+                            else -> "Dapat dipakai untuk seluruh keperluan pengiriman."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (peruntukan == RekeningChannels.PERUNTUKAN_JAJAN) Gold700 else Emerald900,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+
                 OutlinedTextField(
                     value = catatan,
                     onValueChange = { catatan = it },
@@ -1702,7 +1873,7 @@ private fun RekeningFormDialog(
                 )
                 if (isEdit) {
                     Text(
-                        "Saldo tercatat tetap aman dan tidak berubah saat detail rekening diperbarui.",
+                        "Saldo tercatat tetap aman dan tidak berubah saat detail akun diperbarui.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1712,9 +1883,9 @@ private fun RekeningFormDialog(
         confirmButton = {
             Button(
                 enabled = namaBank.isNotBlank() && nomorRek.isNotBlank() && atasNama.isNotBlank(),
-                onClick = { onSave(namaBank, nomorRek, atasNama, peruntukan, catatan) },
+                onClick = { onSave(namaBank, nomorRek, atasNama, peruntukan, catatan, tipeAkun) },
                 modifier = Modifier.testTag("submit_tambah_rekening")
-            ) { Text(if (isEdit) "Simpan Perubahan" else "Simpan Rekening") }
+            ) { Text(if (isEdit) "Simpan Perubahan" else if (isWallet) "Simpan E-Wallet" else "Simpan Rekening") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )

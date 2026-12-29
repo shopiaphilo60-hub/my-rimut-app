@@ -2042,13 +2042,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Rekening Pesantren & Mutasi Auto-Sync
-    fun addRekening(namaBank: String, nomorRekening: String, atasNama: String, peruntukan: String, catatan: String) = runAction { actor ->
+    fun addRekening(
+        namaBank: String,
+        nomorRekening: String,
+        atasNama: String,
+        peruntukan: String,
+        catatan: String,
+        tipeAkun: String = RekeningChannels.TIPE_BANK
+    ) = runAction { actor ->
+        val resolvedType = RekeningChannels.resolveTipeAkun(namaBank, tipeAkun)
         val entity = RekeningPesantren(
             namaBank = namaBank.trim(),
             nomorRekening = nomorRekening.trim(),
             atasNama = atasNama.trim(),
             peruntukan = peruntukan,
-            catatan = catatan.trim()
+            catatan = catatan.trim(),
+            tipeAkun = resolvedType
         )
         repo.addRekening(actor, entity).onSuccess {
             val cp = _cloudProfile.value
@@ -2060,7 +2069,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
-        }.map { "Rekening $namaBank ($nomorRekening) ditambahkan & disinkronkan." }
+        }.map { "$resolvedType $namaBank ($nomorRekening) ditambahkan & disinkronkan." }
     }
 
     fun updateRekening(
@@ -2069,16 +2078,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         nomorRekening: String,
         atasNama: String,
         peruntukan: String,
-        catatan: String
+        catatan: String,
+        tipeAkun: String = existing.tipeAkun
     ) = runAction { actor ->
+        val resolvedType = RekeningChannels.resolveTipeAkun(namaBank, tipeAkun)
         val updated = existing.copy(
             namaBank = namaBank.trim(),
             nomorRekening = nomorRekening.trim(),
             atasNama = atasNama.trim(),
             peruntukan = peruntukan,
-            catatan = catatan.trim()
+            catatan = catatan.trim(),
+            tipeAkun = resolvedType
         )
-        repo.updateRekening(actor, existing, namaBank, nomorRekening, atasNama, peruntukan, catatan)
+        repo.updateRekening(actor, existing, namaBank, nomorRekening, atasNama, peruntukan, catatan, resolvedType)
             .onSuccess {
                 val cp = _cloudProfile.value
                 if (cp != null) {
@@ -2093,7 +2105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            .map { "Rekening ${namaBank.trim()} (${nomorRekening.trim()}) berhasil diperbarui." }
+            .map { "$resolvedType ${namaBank.trim()} (${nomorRekening.trim()}) berhasil diperbarui." }
     }
 
     fun toggleRekeningActive(item: RekeningPesantren) = runAction { actor ->
