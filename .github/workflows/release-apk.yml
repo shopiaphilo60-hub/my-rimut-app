@@ -333,6 +333,28 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Clean legacy Bahtsul AI & App Check files if left over from sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          OBSOLETE_FILES=(
+            "AppCheckInit.kt"
+            "BahtsulAiService.kt"
+            "BahtsulAiAndResearchScreens.kt"
+            "BahtsulAiSettingsScreen.kt"
+            "BahtsulDashboardScreen.kt"
+            "BahtsulDeliberationScreens.kt"
+            "BahtsulFourMadzhabRoomScreen.kt"
+            "BahtsulMasailRoot.kt"
+            "BahtsulPrivateArchiveScreen.kt"
+            "BahtsulVirtualRoomScreen.kt"
+            "BahtsulExportHelper.kt"
+            "BahtsulMasailViewModel.kt"
+          )
+          for fname in "${OBSOLETE_FILES[@]}"; do
+            find app/src -type f -name "$fname" -print -delete || true
+          done
+
       - name: Build signed release APK
         shell: bash
         env:
